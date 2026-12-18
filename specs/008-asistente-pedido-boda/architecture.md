@@ -1,11 +1,12 @@
 # Architecture — 008 Asistente de pedido de alquiler para bodas
 
 Diseño y plan de desarrollo del módulo `enteza_asistente_boda` para la spec 008.
-Revisión 2.3 (13-12-2026), alineada con la **revisión 4.1 de la spec**. Pendiente de la aprobación
-de la spec y de esta arquitectura.
+Revisión 2.4 (18-12-2026), alineada con la **revisión 4.1 de la spec** (aprobada el 18-12-2026).
+Pendiente de la aprobación de esta arquitectura.
 
-> **Al final hay cuatro secciones de cambios: revisión 3, 3.1, 4 y 4.1.** Mandan sobre el cuerpo
-> de este documento y sobre `guia-implementacion.md`. Entre ellas, manda la más reciente.
+> **Al final hay cinco secciones de cambios: revisión 3, 3.1, 4, 4.1 y 5 (arquitectura 2.4).**
+> Mandan sobre el cuerpo de este documento y sobre `guia-implementacion.md`. Entre ellas, manda la
+> más reciente.
 
 Documentos que acompañan a este:
 - `guia-implementacion.md`: guía de implementación paso a paso, para el agente de programación.
@@ -608,3 +609,167 @@ Mandan sobre la sección «revisión 4».
 | Borrado (AC29) | `perfil.regla.regla_id`: `ondelete='restrict'`. `active` del perfil con `tracking=True` |
 | Permiso en el cliente (AC29) | El módulo **no** añade ACL de escritura en `res.partner`. Verificado por RPC el 13-12-2026: el grupo 51 no escribe en `res.partner`, pero los 12 comerciales actuales sí, por los grupos 26, 53, 62 o 9. P-09 se hace con uno de ellos, y además con un usuario con **las dos compañías activas** para comprobar la compañía del mensaje |
 | Verificación en dos tandas (decisión 21) | En VERIFY, primero AC1–AC24 sin perfiles, después AC25–AC29. El test-plan las separa |
+
+### Cambios 5 (arquitectura 2.4, 18-12-2026): menú, orden de AC5 y protección del cobro por plaza
+
+Manda sobre todo lo anterior y sobre `guia-implementacion.md`. La spec no cambia.
+
+**Fuentes nuevas**
+
+| Qué | Fuente | Estado |
+|---|---|---|
+| `sale_renting.menu_rental_config` (388) solo para `group_ids = [53]`: un comercial (51/52) no lo ve | RPC `enteza`, 18-12-2026 (kb #1) | Verificado |
+| Menú raíz de Alquiler: XML id `sale_renting.rental_menu_root`, `groups="sales_team.group_sale_salesman"`. En la instancia es el 378 | EE 18 `sale_renting/views/sale_renting_menus.xml:4-9`; el id 378, del kb #1 | Leído en la 18. Falta confirmar por RPC que el XML id resuelve al 378 (§5.1) |
+| `web_name_search(name, specification, domain=None, operator='ilike', limit=100)` llama a `self.name_search(name, domain, operator, limit)` (posicional) y hace `browse` de los ids **en el orden devuelto** | Community 19, `addons/web/models/models.py` | Leído |
+| `product.product.name_search(self, name='', domain=None, operator='ilike', limit=100)`, `@api.model`. Con `name` vacío pone primero los favoritos (`is_favorite`) | Community 19, `addons/product/models/product_product.py` | Leído |
+| `_recompute_prices`: `lines_to_recompute = self._get_update_prices_lines()` → `invalidate_recordset(['pricelist_item_id'])` → `with_context(force_price_recomputation=True)._compute_price_unit()` → `lines_to_recompute.discount = 0.0` (asignación directa, comentario «we want to overwrite the existing discount») → `_compute_discount()` → `show_update_pricelist = False`. `_get_update_prices_lines` = líneas sin `display_type`. `action_update_prices` llama a `_recompute_prices` | Community 19, `addons/sale/models/sale_order.py` (líneas citadas literalmente) | Leído |
+| `_compute_price_unit` (`@api.depends('product_id', 'product_uom_id', 'product_uom_qty')`): salta la línea si `technical_price_unit != price_unit` **salvo** con `force_price_recomputation`. `_add_precomputed_values`: si el `create` trae `price_unit` y no `technical_price_unit`, copia uno en el otro. `write`: escribir `price_unit` solo no toca `technical_price_unit` | Community 19, `addons/sale/models/sale_order_line.py` | Leído |
+| `_compute_discount` (mismas dependencias): con tarifa en el pedido, la función de descuentos activa (`res.groups._is_feature_enabled('sale.group_discount_per_so_line')`) y UdM, pone `discount = 0.0`; si `pricelist_item_id` no muestra descuento, se queda en 0 | Community 19, `sale_order_line.py` y `addons/sale/models/product_pricelist_item.py` | Leído |
+| Alquiler (EE 18, válido para la 19 por decisión del usuario): `action_update_rental_prices` → `_recompute_rental_prices` → `with_context(rental_recompute_price=True)._recompute_prices()`; `_get_update_prices_lines` se queda solo con las `is_rental`; `_compute_pricelist_item_id` deja `False` en las de alquiler; los onchange de `rental_start_date` y `rental_return_date` solo recalculan el nombre y `show_update_duration` | EE 18 `sale_renting/models/sale_order.py:156-189`, `sale_order_line.py:64-71, 185-203` | Leído (clon de solo lectura, exención del 18-12-2026) |
+| `rental_billable_days`: el onchange y el `write` (en borrador o enviado) llaman a `_recompute_rental_prices()` | `rental_custom/models/sale.py:216-237` | Leído |
+
+Donde el cuerpo dice «Código Enterprise de `sale_renting`: No leído», manda esta tabla.
+
+#### 5.1 Menú «Perfiles de cliente» (AC29, P-09)
+
+- Se cuelga, sin condicional, del **menú raíz de Alquiler**: `parent="sale_renting.rental_menu_root"`,
+  `group_ids` = `sales_team.group_sale_salesman`, `sequence` 9 (justo antes de «Configuración»,
+  que en la 18 es la 10). El responsable lo ve porque su grupo implica el de comercial.
+- La acción abre `enteza.boda.perfil` (lista + formulario). Muestra los perfiles de tipo y los de
+  cliente: el comercial lee los dos y solo escribe los de cliente (reglas de 4.1).
+- El submenú de configuración «Asistente de boda» (formatos, sillas, colecciones, reglas y
+  ajustes) se queda bajo `sale_renting.menu_rental_config`, solo para el responsable. Es lo que
+  pide AC22.
+- **Comprobación de D1, no de diseño:** antes de escribir `menus.xml`, una lectura por RPC de
+  `ir.model.data` (`module='sale_renting'`, `name='rental_menu_root'`) tiene que devolver el
+  `res_id` 378. Se añade a la lista de XML ids verificados (§6 de la guía). Si no lo devuelve, se
+  para y se pregunta: no se busca otro padre.
+
+#### 5.2 AC5: orden por uso con `name_search` (opción A, confirmada)
+
+Sustituye a la fila «AC5 (orden)» de la 3.1 y a §4.5 de la guía.
+
+- En `models/product.py`, `product.product.name_search` con **la firma de la 19**:
+  `@api.model def name_search(self, name='', domain=None, operator='ilike', limit=100)`. Sin
+  `args`. La llamada a `super()` pasa los cuatro argumentos con el mismo nombre.
+- Sin la clave de contexto `enteza_boda_orden_ids` devuelve `super()` tal cual. Así no cambia
+  ningún otro desplegable de artículos de la instancia.
+- Con la clave (lista de ids ya ordenada por uso, calculada sobre **todo** el dominio de la fila):
+  1. Construye el dominio con `Domain(domain or Domain.TRUE) & Domain('id', 'in', orden)`. Si hay
+     texto, añade `Domain('display_name', operator, name)`, que pasa por `_search_display_name`
+     del artículo (nombre y referencia).
+  2. Hace `search` **sin límite**. Respeta las reglas de acceso y `active`.
+  3. Recorre `orden` y se queda con los ids encontrados, en ese orden, hasta `limit` (si `limit`
+     es `None`, todos).
+  4. Devuelve `[(r.id, r.display_name) for r in self.browse(ids)]`.
+
+  No llama a `super()` en esta rama: el `super()` de la 19 pone primero los favoritos y cortaría
+  por `limit` antes de ordenar.
+- `web_name_search` respeta el orden devuelto (ver «Fuentes nuevas»). «Buscar más…» usa
+  `web_search_read` con el orden normal de Odoo, que AC5 permite.
+- El campo de la vista lleva `context="{'enteza_boda_orden_ids': mantel_orden_ids}"`.
+  `mantel_orden_ids` es un compute Json no almacenado de la fila de mesa.
+- La prueba `test_flujo.test_manteles_ordenados_por_uso` no cambia: llama a
+  `name_search('', [('id', 'in', ...)], 'ilike', 8)` con el contexto, y además con un texto
+  (`'MANTEL'`) para la rama con nombre.
+
+#### 5.3 AC17b: cómo sobrevive el cobro por plaza
+
+**Diagnóstico.** La fila AC17b de la revisión 3 («sin código nuevo») ya no vale. Con el código
+leído, el diseño 2.3 **falla AC17b siempre**:
+
+| Acción del comercial | Qué ejecuta Odoo | Precio de la [3542] | 100 % del material |
+|---|---|---|---|
+| Cambiar la fecha de devolución o de inicio | Onchanges de EE 18: solo nombre de línea y `show_update_duration`; `rental_custom.event_date_change` solo fechas | Se mantiene | Se mantiene |
+| Cambiar los días facturables (y volver) | `rental_custom` (onchange y `write`) → `_recompute_rental_prices` → `_recompute_prices` sobre las líneas `is_rental` | **Se pierde**: `force_price_recomputation` lo devuelve a la tarifa (hoy 0) | **Se pierde**: `discount = 0.0` |
+| «Actualizar precios» del alquiler (aparece al cambiar fechas) | El mismo camino | Se pierde | Se pierde |
+| «Actualizar precios» de la tarifa | `_recompute_prices` sobre todas las líneas | Se pierde | Se pierde |
+| Cambiar la cantidad, la UdM o el artículo de una línea de material | `_compute_discount`: en alquiler no hay regla (`pricelist_item_id` vacío), así que queda en 0 si la función de descuentos está activa | — | Se pierde en esa línea |
+| Cambiar la cantidad de la [3542] | `_compute_price_unit`. En el diseño 2.3 el `create` llevaba `price_unit`: `_add_precomputed_values` iguala `technical_price_unit` y la línea **no** cuenta como precio manual | Se pierde | — |
+
+Es lo mismo que le pasa hoy al proceso a mano, salvo la última fila: las 368 [3542] de producción
+tienen `technical_price_unit` = 0 y sí cuentan como precio manual.
+
+**Diseño.**
+
+1. **Marca en la línea.** Campo nuevo `sale.order.line.enteza_boda_cobro`: Selection `plaza`
+   («Precio por plaza») / `material` («Material incluido en la plaza»). `copy=False`, solo
+   lectura y fuera de las vistas. Solo lo escribe `action_anadir`, y **solo con cobro por
+   plaza**:
+   - `material`: en las líneas de material que crea, dentro de los valores del `create`, junto
+     a `discount: 100.0` (ya no hay un `write` posterior). También en las líneas manuales con
+     `sumar` o `sustituir`, en el mismo `write` que la cantidad y `discount: 100.0`;
+   - `plaza`: en la [3542], tanto si la crea como si actualiza la que había.
+
+   Con cobro por artículo no se escribe nunca. Las líneas propias se borran al repetir el
+   asistente (AC20), y su marca con ellas. Las manuales que una pasada por plaza marcó conservan
+   la marca y su 100 %, como pide la decisión 11.
+2. **Tres sobrescrituras** en `models/sale_order.py`, de pocas líneas y sin `sudo()`:
+   - `sale.order.line._compute_price_unit`: llama a `super()` solo con las líneas que **no**
+     tienen `enteza_boda_cobro = 'plaza'`. El precio de la [3542] no se recalcula nunca, con o sin
+     `force_price_recomputation`.
+   - `sale.order.line._compute_discount`: llama a `super()` solo con las líneas **sin** marca.
+     Las marcadas conservan su descuento. Es el mismo patrón que `_compute_pricelist_item_id` de
+     EE 18. El compute nativo también deja registros sin asignar (`continue`) y conservan su
+     valor.
+   - `sale.order._recompute_prices`: guarda `{línea: discount}` de las líneas marcadas de
+     `self.order_line`, llama a `super()` y vuelve a poner el descuento guardado donde haya
+     cambiado. Hace falta porque el nativo pone `discount = 0.0` por asignación directa, no por
+     el compute. Funciona igual en el onchange (registros nuevos) que en el `write`.
+
+   No se sobrescribe `_get_update_prices_lines`. Si se sacara el material del recálculo, su
+   `price_unit` se quedaría en el de 1 día con 1,5 días facturables. Así, el precio del material
+   sigue a la tarifa y a los días (informativo, porque el importe es 0 por el descuento), y solo
+   se conserva el descuento.
+3. **Creación de la [3542]** (sustituye a `_linea_plaza` de la guía §4.4 y a R1):
+   - Nueva: se crea **sin** `price_unit` (Odoo calcula la tarifa y la copia en
+     `technical_price_unit`) y después
+     `write({'price_unit': precio_plaza, 'enteza_boda_cobro': 'plaza'})`. Queda como las 368 de
+     producción: `technical_price_unit` distinto de `price_unit`, o sea, precio manual también
+     para Odoo sin este módulo. Así no depende del módulo si se desinstala (decisión 14).
+   - Existente: un solo `write` con `product_uom_qty`, `price_unit` y la marca.
+4. **Comprobación antes de terminar** (`_comprobar_cobro_plaza`, después de crear todo y antes de
+   la huella de AC20): `invalidate_recordset` y relectura. Si el precio de la [3542] no es
+   `precio_plaza` (con `float_compare` y la precisión `Product Price`) o alguna línea `material`
+   no tiene `discount = 100`, `UserError` y se deshace todo (AC16).
+
+**Encaje con la spec.**
+
+| AC / restricción | Por qué se cumple |
+|---|---|
+| AC16 | La marca va en el mismo `create` o `write`; la comprobación del paso 4 deshace todo si algo no cuadra |
+| AC17 | Sin cambios de comportamiento: 100 % en las mismas líneas, una [3542] con plazas × precio |
+| AC17b | Días facturables (onchange y `write`) y los dos «Actualizar precios» pasan por `_recompute_prices` y por los computes protegidos. Cambiar fechas no recalcula precios (EE 18). Si la 19 recalculara algo al cambiar fechas, también pasaría por `_compute_price_unit` o `_compute_discount`, que ya están protegidos. Solo escaparía una asignación directa de `discount` fuera de `_recompute_prices`: eso lo caza P-03 |
+| AC19 | Con cobro por artículo no hay marca: Odoo calcula precio y descuento como siempre. Una prueba de control lo demuestra |
+| AC20 | La huella se toma después de la comprobación. Si luego cambian los días facturables, el `price_unit` del material cambia y la siguiente pasada lo avisa como «recálculo de Odoo», que es lo que pide AC20 |
+| Constraints («en los pedidos solo modifica…») | La marca solo se pone en las líneas que el asistente puede modificar: las suyas, las manuales con `sumar` o `sustituir` y la [3542]. Las sobrescrituras solo cambian el comportamiento de las marcadas. Las demás líneas, del mismo pedido o de otros, se recalculan exactamente igual que sin el módulo |
+| AC24 (sin `sudo()` en escrituras) | Las sobrescrituras corren con el usuario que cambia el pedido. E-03 no cambia |
+
+**Lo que nota el comercial** (va al `readme/USAGE.md`): en las líneas del cobro por plaza,
+«Actualizar precios» y los cambios de cantidad no tocan el descuento, ni el precio de la [3542].
+Para cambiarlos se escribe a mano, porque la escritura directa nunca se bloquea, o se repite el
+asistente por artículo.
+
+**Duplicar un pedido.** Con `copy=False`, las líneas copiadas no llevan marca. En la copia, el
+cobro por plaza se comporta como hoy a mano: la [3542] conserva el precio manual, pero «Actualizar
+precios» o los días facturables lo pierden. Es lo que permite la spec, porque una copia no la ha
+creado el asistente (ver preguntas).
+
+**Riesgos que quedan**
+- EE 19 frente a EE 18. Lo aceptó el usuario. P-03 sigue siendo **bloqueante**.
+- En el onchange, las líneas son registros nuevos que leen la marca de `_origin`, que es el
+  comportamiento estándar. Lo comprueba P-03b en pantalla.
+- `sale_order_discount_all`, si está instalado, escribe el descuento directamente. No pasa por
+  computes y no se bloquea, que es lo correcto porque lo pide el usuario.
+- La columna nueva en `sale_order_line` es nullable y sin valor por defecto, así que es inmediata.
+  Al ser una instalación nueva, no aplica la trampa de `prefetch=False` de las actualizaciones.
+
+**Pruebas.** Fichero nuevo `tests/test_cobro_plaza.py`. En `setUpClass` activa
+`sale.group_discount_per_so_line` para el grupo de usuarios internos: sin la función de
+descuentos activa, el camino de `_compute_discount` no se ejercita. Las filas concretas están en
+`test-plan.md` (AC17 y AC17b). P-03 no cambia. Se añade **P-03b**, que no bloquea AC17b: cambiar
+cantidades y pulsar los dos «Actualizar precios».
+
+**Plan.** D4 suma el campo, las tres sobrescrituras, `_comprobar_cobro_plaza` y
+`test_cobro_plaza.py`. La lista de ficheros de la guía añade `tests/test_cobro_plaza.py`.
+`models/product.py` deja de ser opcional.

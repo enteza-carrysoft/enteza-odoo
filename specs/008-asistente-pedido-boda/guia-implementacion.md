@@ -5,8 +5,18 @@ que hace falta para escribir el módulo sin volver a investigar. Lo que aquí no
 no se supone.
 
 - Fecha: 13-12-2026.
-- Spec: **revisión 4.1**. Arquitectura: **revisión 2.3**, con sus cuatro secciones finales de
-  cambios (3, 3.1, 4 y 4.1). Entre ellas, manda la más reciente.
+- Spec: **revisión 4.1**. Arquitectura: **revisión 2.4**, con sus cinco secciones finales de
+  cambios (3, 3.1, 4, 4.1 y 5). Entre ellas, manda la más reciente.
+
+> **Arquitectura 2.4 (cambios 5, 18-12-2026).** Tres cambios que esta guía ya recoge en §1, §4.4,
+> §4.5, §5.3 y §6:
+> - «Perfiles de cliente» cuelga de `sale_renting.rental_menu_root` (menú 378), no de
+>   Configuración.
+> - AC5 usa la opción A con la firma de la 19:
+>   `name_search(self, name='', domain=None, operator='ilike', limit=100)`.
+> - El cobro por plaza se protege con la marca `enteza_boda_cobro` y tres sobrescrituras
+>   (`_compute_price_unit`, `_compute_discount` y `_recompute_prices`). Sin ellas, AC17b falla
+>   siempre. El detalle está en `architecture.md` §5.3.
 
 > **Revisión 4: perfiles por cliente y tipo (AC25–AC29).** El diseño completo está en
 > `architecture.md`, en la sección «Cambios por la revisión 4». Hay que tenerlo en cuenta **antes de
@@ -124,8 +134,8 @@ enteza_asistente_boda/
 │   ├── config.py                formato.mesa, formato.medida, formato.extra, silla, coleccion, coleccion.pieza, regla
 │   ├── ajustes.py               enteza.boda.ajustes
 │   ├── res_partner.py
-│   ├── product.py               solo si se adopta la opción A de §4.5 (name_search)
-│   ├── sale_order.py            sale.order y sale.order.line
+│   ├── product.py               name_search ordenado por uso (opción A de §4.5, obligatoria)
+│   ├── sale_order.py            sale.order y sale.order.line, con la protección del cobro por plaza (arquitectura §5.3)
 │   ├── asistente.py             campos y navegación
 │   ├── asistente_dominios.py    computes *_dominio_ids y _uso_12_meses (mixin del asistente)
 │   ├── asistente_calculo.py     funciones puras + _propuesta + action_calcular
@@ -148,6 +158,7 @@ enteza_asistente_boda/
 │   ├── test_calculo.py
 │   ├── test_flujo.py
 │   ├── test_anadir.py
+│   ├── test_cobro_plaza.py      AC17b: días facturables, fechas, «Actualizar precios», cantidades
 │   ├── test_seguridad.py
 │   ├── test_multicompania.py
 │   └── test_semilla.py
@@ -635,11 +646,12 @@ def action_anadir(self):
     self._escribir_cabecera(order)          # 1. fechas, place_number, event_date (ANTES de las líneas: R2)
     self._borrar_lo_propio(order)           # 2. líneas y secciones de asistentes de ESTE pedido (AC20)
     self._aplicar_existentes()              # 3. sumar / sustituir en líneas manuales (AC20)
-    creadas = self._crear_secciones_y_lineas(order)   # 4. un único create (AC16)
+    creadas = self._crear_secciones_y_lineas(order)   # 4. un único create (AC16); por plaza, el
+                                            #    material ya lleva discount=100 y la marca 'material'
     if self.cobro == 'plaza':
-        creadas.filtered(lambda l: not l.display_type).write({'discount': 100.0})  # AC17
-        self._linea_plaza(order)            # 5. una sola [3542] (AC17)
-    order.message_post(body=self._resumen_html())       # 6. AC21
+        self._linea_plaza(order)            # 5. una sola [3542], marca 'plaza' (AC17)
+        self._comprobar_cobro_plaza(order)  # 6. relee precio y descuentos; UserError si no cuadran
+    order.message_post(body=self._resumen_html())       # 7. AC21
     return {'type': 'ir.actions.act_window_close'}
 ```
 
@@ -663,7 +675,10 @@ def action_anadir(self):
   - `sustituir`: la cantidad pasa a ser la propuesta;
   - `dejar`: no se toca.
 - En los tres casos, esa línea del resumen **no** se crea después.
-- La línea manual **no** se marca como del asistente.
+- La línea manual **no** se marca como del asistente (`enteza_boda_asistente_id` vacío).
+- Con cobro por plaza, `sumar` y `sustituir` escriben en **un solo `write`** la cantidad,
+  `discount: 100.0` y `enteza_boda_cobro: 'material'`. Si se escribe primero la cantidad,
+  `_compute_discount` pone el descuento a 0 entre medias.
 
 **`_crear_secciones_y_lineas`**
 - La secuencia base es `max(order.order_line.mapped('sequence') or [0]) + 1`.
@@ -678,6 +693,8 @@ def action_anadir(self):
    'enteza_boda_asistente_id': self.id}
   ```
 
+- Con cobro por plaza, cada línea de material (no las secciones) añade a esos valores
+  `'discount': 100.0` y `'enteza_boda_cobro': 'material'`. Ya no hay un `write` posterior.
 - Todo en una sola llamada:
   `self.env['sale.order.line'].with_context(in_rental_app=True).create(vals_list)`.
 - `is_rental` va explícito: `in_rental_app` no lo pone solo (comprobado en
@@ -685,16 +702,38 @@ def action_anadir(self):
 
 **`_linea_plaza`**
 - El producto es `ajustes_id.producto_plaza_id`.
-- Si el pedido ya tiene una línea manual de ese producto, se escriben en la primera
-  `product_uom_qty = plazas` y `price_unit = precio_plaza`.
+- Si el pedido ya tiene una línea manual de ese producto, se escriben en ella, en **un solo
+  `write`**, `product_uom_qty = plazas`, `price_unit = precio_plaza` y
+  `enteza_boda_cobro = 'plaza'`.
 - Si no, se crea:
   - con `is_rental=True`, como las 368 de producción;
-  - con `price_unit = precio_plaza` **en el propio `create`**;
+  - **sin** `price_unit`. Si se pasa en el `create`, `_add_precomputed_values` copia el mismo
+    valor en `technical_price_unit` y la línea deja de contar como precio manual;
   - con `enteza_boda_asistente_id`;
   - con una `sequence` anterior a la primera sección.
-- Después se relee `price_unit`. Si no coincide con `precio_plaza` (con `float_compare` y la
-  precisión de `Product Price`), se lanza `UserError`: «Odoo ha recalculado el precio por plaza;
-  avisa a sistemas» (R1). La transacción se deshace entera.
+
+  Justo después, `write({'price_unit': precio_plaza, 'enteza_boda_cobro': 'plaza'})`. Queda con
+  `technical_price_unit` distinto de `price_unit`, como las de producción.
+
+**`_comprobar_cobro_plaza`** (arquitectura §5.3, paso 4)
+- Se hace `invalidate_recordset` de las líneas del pedido y se releen.
+- Si el `price_unit` de la línea `plaza` no es `precio_plaza` (con `float_compare` y la precisión
+  `Product Price`), o alguna línea `material` no tiene `discount = 100`, se lanza `UserError`:
+  «Odoo ha recalculado el cobro por plaza; avisa a sistemas». La transacción se deshace entera.
+- La huella de AC20 se toma después de esta comprobación.
+
+**Protección del cobro por plaza** (`models/sale_order.py`, arquitectura §5.3). Son tres
+sobrescrituras, cada una de pocas líneas y sin `sudo()`:
+- `sale.order.line._compute_price_unit`: `super()` solo con las líneas cuya
+  `enteza_boda_cobro != 'plaza'`.
+- `sale.order.line._compute_discount`: `super()` solo con las líneas sin `enteza_boda_cobro`.
+- `sale.order._recompute_prices`:
+  1. guarda el `discount` de las líneas marcadas de `self.order_line`;
+  2. llama a `super()`;
+  3. repone el descuento guardado donde haya cambiado.
+
+`super()` sobre un subconjunto se escribe `super(SaleOrderLine, lineas)._compute_x()`, el patrón
+de `_compute_pricelist_item_id` de EE 18. No se sobrescribe `_get_update_prices_lines`.
 
 **`_resumen_html`**
 - Se construye con `markupsafe.Markup` y los valores escapados (`Markup.format` o `escape`).
@@ -734,18 +773,25 @@ escribe en `product.*`**.
 El desplegable de un Many2one ordena por el `_order` de `product.product`, no por el dominio. Para
 ordenar por uso:
 
-- **Opción A (preferida).** Se sobrescribe `product.product.name_search` en `models/product.py`.
-  - Solo actúa si el contexto trae `enteza_boda_orden_ids`: la lista de ids ya ordenada por uso.
-  - Reordena el resultado de `super()` según esa lista.
+- **Opción A (adoptada; arquitectura §5.2).** Se sobrescribe `product.product.name_search` en
+  `models/product.py`, con la firma de la 19:
+  `@api.model def name_search(self, name='', domain=None, operator='ilike', limit=100)`. No lleva
+  `args`.
+  - Sin el contexto `enteza_boda_orden_ids`, devuelve
+    `super().name_search(name, domain, operator, limit)`.
+  - Con el contexto (lista de ids ya ordenada por uso sobre todo el dominio):
+    1. `search` sin límite con `Domain(domain or Domain.TRUE) & Domain('id', 'in', orden)`. Si
+       hay texto, se añade `& Domain('display_name', operator, name)`.
+    2. Se recorre `orden` quedándose con los encontrados, hasta `limit`.
+    3. Se devuelve `[(r.id, r.display_name) ...]`.
+
+    **No** se llama a `super()` en esta rama: el de la 19 pone primero los favoritos y corta por
+    `limit`.
   - En la vista, el campo lleva `context="{'enteza_boda_orden_ids': mantel_orden_ids}"`, donde
-    `mantel_orden_ids` es un compute Json o Char.
-  - **Antes de programarlo**, se comprueba en el código Community 19 (público: `odoo/odoo`, rama
-    `19.0`, `addons/web/models/models.py`) que el autocompletado del Many2one
-    (`web_name_search`) pasa por `name_search`. Si no pasa, se va a la opción B. **No se
-    adivina.**
-- **Opción B, si la A no es posible.** Debajo de cada Many2one se muestra una lista de solo
-  lectura, «Más usados», con los 10 primeros: un M2m compute con el uso en una columna. Esta
-  desviación de AC5 se anota en el registro de resultados para que la decida el usuario.
+    `mantel_orden_ids` es un compute Json no almacenado.
+  - Comprobado el 18-12-2026 en Community 19: `web_name_search` llama a
+    `self.name_search(name, domain, operator, limit)` y respeta el orden devuelto.
+- La opción B ya no se usa.
 
 ## 5. Plan de trabajo por fase
 
@@ -923,10 +969,16 @@ Nunca un xpath por `@string`.
 `<xpath expr="//group[@name='sale']" position="inside">` y
 `<field name="enteza_precio_plaza" groups="sales_team.group_sale_manager"/>`.
 
-**Menús.** Bajo `sale_renting.menu_rental_config` (menú 388) va un submenú «Asistente de boda»,
-con `group_ids` = responsable (no `groups_id`). Contiene cinco acciones de ventana: formatos de
-mesa, sillas y cojines, colecciones, reglas y ajustes. Cada una con vista `list` editable, y
-`form` donde haya O2m.
+**Menús.**
+- Bajo `sale_renting.menu_rental_config` (menú 388) va un submenú «Asistente de boda», con
+  `group_ids` = responsable (no `groups_id`). Contiene cinco acciones de ventana: formatos de
+  mesa, sillas y cojines, colecciones, reglas y ajustes. Cada una con vista `list` editable, y
+  `form` donde haya O2m.
+- «Perfiles de cliente» va directamente bajo el menú raíz de Alquiler:
+  `parent="sale_renting.rental_menu_root"` (menú 378), con `group_ids` = comercial y
+  `sequence="9"`. **No** va bajo el 388, que el comercial no ve (RPC, 18-12-2026). Antes de
+  escribirlo, se lee por RPC `ir.model.data` (`module='sale_renting'`,
+  `name='rental_menu_root'`) y tiene que dar `res_id` = 378. Si no, se para y se pregunta.
 
 ### 5.4 Cron (`data/cron.xml`)
 
@@ -953,7 +1005,9 @@ ni en `sent`.
 
 XML ids verificados:
 - `sale_renting.rental_order_primary_form_view` (vista 1700);
-- `sale_renting.menu_rental_config` (menú 388);
+- `sale_renting.menu_rental_config` (menú 388, solo grupo 53: el comercial no lo ve);
+- `sale_renting.rental_menu_root` (menú 378): leído en EE 18; **falta confirmar el XML id por RPC**
+  en D1 (§5.3);
 - `base.view_partner_form` (con `group name="sale"`);
 - `sales_team.group_sale_salesman` (51) y `sales_team.group_sale_manager` (53).
 

@@ -51,6 +51,14 @@ que ser reversible y trazable. Eso pesa más que la automatización.
    faltas se valida sola su salida, y esa es la baja del material. El botón «Facturar las
    Faltas» del albarán sigue existiendo para los pedidos que todavía tengan albaranes.
 
+6. **Pedidos congelados y ampliaciones** (regla de gerencia, 2026-12-18). Un pedido de alquiler
+   confirmado no se modifica desde un día y hora configurables antes del evento (el martes por la
+   mañana para los de fin de semana): ahí empieza su preparación. Si el cliente pide más material
+   después, se crea un **pedido de ampliación** enlazado al principal, con el recargo puesto a mano por
+   el comercial. Su material sale en el **mismo albarán de salida** que el principal. Solo el
+   Responsable logístico puede tocar un pedido congelado, con motivo. En la 19 los albaranes se agrupan
+   por `stock.reference`: `procurement.group` ya no existe. Spec 010 sobre `enteza_logistica`.
+
 ## Antes de crear un módulo
 
 **Comprobar si ya existe.** Hay 33 módulos en el repositorio y varios resuelven cosas que

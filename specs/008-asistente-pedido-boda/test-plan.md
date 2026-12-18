@@ -64,7 +64,7 @@ Las pruebas que necesitan existencias las cargan con `stock.quant` + `action_app
 | AC4 | A | `test_flujo.test_cojin_solo_compatibles` | `cojin_dominio_ids` con silla bambú = {T4608}; con silla colonial = vacío y el paso P5.3 no está en `_pasos_activos()` |
 | AC5 | A | `test_medidas.*` | Ver «Pruebas de `tools/medidas.py`» |
 | AC5 | A | `test_flujo.test_manteles_por_medida_y_color` | En la fila 180Ø, `mantel_dominio_ids` = {T4039, T4607} (no T3986). Con `color_filtro = 'GRIS'`: {T4607} |
-| AC5 | A | `test_flujo.test_manteles_ordenados_por_uso` | Con 3 pedidos confirmados que llevan T4607 y 1 que lleva T4039: `name_search` con el contexto de orden devuelve T4607 primero. Con 12 manteles candidatos, `limit=8` y el más usado creado el último (id mayor): sale el primero |
+| AC5 | A | `test_flujo.test_manteles_ordenados_por_uso` | Con 3 pedidos confirmados que llevan T4607 y 1 que lleva T4039: `name_search('', domain, 'ilike', 8)` (firma de la 19, sin `args`) con el contexto de orden devuelve T4607 primero. Con 12 manteles candidatos, `limit=8` y el más usado creado el último (id mayor): sale el primero. Con `name='MANTEL'` se mantiene el orden. Sin el contexto, el resultado es el de `super()` |
 | AC5 | A | `test_flujo.test_que_es_mantel_y_servilleta` | «MULETON 180Ø» y «FUNDA 200X200» no salen como manteles. «SERVILLETA APERITIVO …» y una de 25X25 no salen como servilletas |
 | AC4 | A | `test_flujo.test_sin_cojin_se_respeta` | Silla bambú, se elige «sin cojín», se va atrás y adelante por P5.2: `cojin_id` sigue vacío. Se cambia la silla: se propone el primer compatible |
 | AC5 | A | `test_flujo.test_color_palabra_completa` | Con el filtro `'blanca'`, aparece «MANTEL BLANCO …» y no aparece «MANTEL BLANCOS…» ni «… BLANQUECINO» |
@@ -124,7 +124,16 @@ Las pruebas que necesitan existencias las cargan con `stock.quant` + `action_app
 | AC17 | A | `test_anadir.test_descuento_en_manuales_sumadas` | Por plaza: línea manual con `sumar` → `discount = 100`; con `dejar` → descuento intacto |
 | AC17 | A | `test_anadir.test_precio_de_la_empresa_cliente` | Pedido a nombre de un contacto hijo del catering: se propone el precio acordado de la empresa |
 | AC17 | A | `test_anadir.test_otra_moneda_no_cobra_por_plaza` | Tarifa en USD en un pedido de A (EUR): `UserError` al añadir con cobro por plaza |
+| AC17b | A | `test_cobro_plaza.test_dias_facturables_ida_y_vuelta` | Tras una pasada por plaza (caso AC10): `order.write({'rental_billable_days': 1.5})` y luego `1.0`, y lo mismo con `Form(order)` (onchange). La T3542 sigue a 16,50 y todo el material con `discount = 100`; `amount_untaxed == 3300` |
+| AC17b | A | `test_cobro_plaza.test_cambiar_fecha_devolucion` | Se cambia `rental_return_date` con `Form(order)` y se guarda: T3542 a 16,50 y material al 100 % |
+| AC17b | A | `test_cobro_plaza.test_actualizar_precios_alquiler_y_tarifa` | `action_update_rental_prices()` y `action_update_prices()`: T3542 a 16,50 y material al 100 %. El `price_unit` del material sí sigue a la tarifa |
+| AC17b | A | `test_cobro_plaza.test_cambiar_cantidades` | Con `sale.group_discount_per_so_line` activo: cambiar la cantidad de una línea de material la deja al 100 %; cambiar la cantidad de la T3542 deja el precio en 16,50 |
+| AC17 | A | `test_cobro_plaza.test_marca_solo_en_lineas_permitidas` | Por plaza: `enteza_boda_cobro = 'material'` en el material creado y en la manual con `sumar`; `'plaza'` en la T3542; ninguna marca en la manual con `dejar`. Por artículo: ninguna línea con marca |
+| AC17 | A | `test_cobro_plaza.test_3542_queda_como_precio_manual` | Tras añadir, en la T3542 `technical_price_unit != price_unit`, como las de producción |
+| AC17 | A | `test_cobro_plaza.test_comprobacion_revierte` | Se parchea la creación para que una línea de material quede con `discount = 0`: `action_anadir` lanza `UserError` y el pedido queda como estaba |
+| AC19 | A | `test_cobro_plaza.test_control_sin_marca_recalcula` | Una línea manual con `dejar` al 100 % y las líneas de una pasada por artículo: tras `action_update_rental_prices()`, su descuento vuelve a 0 y el precio a la tarifa, igual que sin el módulo |
 | AC17b | P | P-03 | **Bloqueante.** El precio de la plaza y el 100 % de descuento siguen igual tras guardar, cambiar la fecha de devolución, cambiar los días facturables y volver atrás |
+| AC17 | P | P-03b | No bloquea AC17b. En el mismo presupuesto: cambiar la cantidad de una línea de material y la de la [3542], y pulsar «Actualizar precios» (el del alquiler y, si aparece, el de la tarifa) |
 | AC18 | A | `test_multicompania.test_precio_plaza_por_compania` | 16,50 en A y 12,00 en B para el mismo cliente |
 | AC18 | A | `test_anadir.test_comercial_no_cambia_precio_acordado` | Cambiar `precio_plaza` en el asistente no modifica `partner.enteza_precio_plaza` |
 | AC18 | E | Revisión de vista | El campo del cliente lleva `groups="sales_team.group_sale_manager"` |
@@ -287,6 +296,7 @@ final.
 | P-01 | D2 | Abrir un presupuesto de alquiler de Vimaple y otro de Stileum; abrir uno confirmado | Botón visible en los dos primeros, no en el confirmado |
 | P-02 | D4 | Recorrer el asistente con 200 plazas, mesas 180Ø, bambú, mantel 360X360, Monasterio, Versalles, Ducado, barra normal, café y sala; «Añadir» | Secciones por momento; líneas de alquiler con el periodo del pedido; pedido en borrador; mensaje en el chatter |
 | P-03 | D4 | En ese presupuesto: guardar; cambiar la fecha de devolución; cambiar los días facturables a 1,5; volver a 1 | La línea [3542] mantiene 16,50 € (**R1**); el material sigue con 100 % de descuento. Se hace tras instalar y antes de usarlo con pedidos reales, sobre un presupuesto de prueba en borrador. Si falla: AC17b en *fail*, aviso a los comerciales de no usar el cobro por plaza y decide el usuario (decisión 14) |
+| P-03b | D4 | En el presupuesto de P-03, después de P-03: cambiar la cantidad de una línea de material del asistente y la de la [3542]; pulsar «Actualizar precios» del alquiler y, si aparece, el de la tarifa | La [3542] sigue a 16,50 € con las plazas que se pongan; el material sigue al 100 %. Un fallo aquí se anota en AC17 y se lo enseña al usuario; no cambia el veredicto de AC17b |
 | P-04 | D3 | En el resumen de P-02, poner una cantidad mayor que el stock y pulsar «Recalcular disponibilidad» | Fila en rojo con la falta y lo prestable; «Añadir» no se bloquea |
 | P-05 | D4 | Como responsable, cambiar los comensales de 180Ø a 8 y repetir el asistente en el mismo presupuesto | 25 mesas; las líneas del asistente anterior se sustituyen y las manuales siguen |
 | P-06 | D4 | Como comercial sin permiso de responsable, abrir la ficha del cliente | No ve «Precio por plaza acordado» |
@@ -320,7 +330,7 @@ nivel A se registra como «escrita, no ejecutada».
 | AC15 | | | | |
 | AC16 | | | | |
 | AC17 | | | | |
-| AC17b | | | | Bloqueante: P-03 en pantalla |
+| AC17b | | | | Bloqueante: P-03 en pantalla. P-03b se anota en AC17 |
 | AC18 | | | | |
 | AC19 | | | | |
 | AC20 | | | | |

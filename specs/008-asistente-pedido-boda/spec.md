@@ -223,9 +223,12 @@ mesa, en los pedidos con un solo tipo de mesa y en el emparejamiento por cantida
 
 ### Fuentes no revisadas
 
-El código Enterprise de alquiler no se pudo leer porque falló el clon del repositorio privado. Lo
-de la 19 está verificado por RPC. Lo que dependa de métodos privados del alquiler se verifica en
-la arquitectura y en pantalla (AC17b).
+El 13-12-2026 el código Enterprise de alquiler no se pudo leer porque falló el clon del
+repositorio privado. **Actualizado el 18-12-2026:** el clon disperso de `sale_renting` y
+`sale_stock_renting` (Enterprise 18) ya funciona, y el usuario ha decidido que el alquiler de la 18
+es el mismo que el de la 19 y se da por bueno (spec 009, decisión #3 de su registro). La
+arquitectura lo usa para lo que dependa de métodos privados del alquiler, en especial el
+recálculo del precio al cambiar fechas (AC17b). AC17b se sigue comprobando además en pantalla.
 
 ## Flujo de preguntas
 
