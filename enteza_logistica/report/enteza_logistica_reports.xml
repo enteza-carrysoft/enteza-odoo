@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_hoja_zona_picking" model="ir.actions.report">
+        <field name="name">Hoja por zona</field>
+        <field name="model">stock.picking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">enteza_logistica.hoja_zona_picking</field>
+        <field name="report_file">enteza_logistica.hoja_zona_picking</field>
+        <field name="print_report_name">'Hoja por zona - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('enteza_logistica.group_logistica_puesto'))]"/>
+    </record>
+
+    <record id="action_report_hoja_zona_batch" model="ir.actions.report">
+        <field name="name">Hoja por zona (oleada)</field>
+        <field name="model">stock.picking.batch</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">enteza_logistica.hoja_zona_batch</field>
+        <field name="report_file">enteza_logistica.hoja_zona_batch</field>
+        <field name="print_report_name">'Hoja por zona (oleada) - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="stock_picking_batch.model_stock_picking_batch"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('enteza_logistica.group_logistica_puesto'))]"/>
+    </record>
+
+    <record id="action_report_consolidacion_sale" model="ir.actions.report">
+        <field name="name">Consolidación por evento</field>
+        <field name="model">sale.order</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">enteza_logistica.consolidacion_sale</field>
+        <field name="report_file">enteza_logistica.consolidacion_sale</field>
+        <field name="print_report_name">'Consolidación por evento - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="sale.model_sale_order"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('enteza_logistica.group_logistica_puesto'))]"/>
+    </record>
+
+    <record id="action_report_consolidacion_batch" model="ir.actions.report">
+        <field name="name">Consolidación por evento (oleada)</field>
+        <field name="model">stock.picking.batch</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">enteza_logistica.consolidacion_batch</field>
+        <field name="report_file">enteza_logistica.consolidacion_batch</field>
+        <field name="print_report_name">'Consolidación por evento (oleada) - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="stock_picking_batch.model_stock_picking_batch"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('enteza_logistica.group_logistica_puesto'))]"/>
+    </record>
+
+    <record id="action_report_devolucion" model="ir.actions.report">
+        <field name="name">Devolución</field>
+        <field name="model">sale.order</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">enteza_logistica.devolucion</field>
+        <field name="report_file">enteza_logistica.devolucion</field>
+        <field name="print_report_name">'Devolución - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="sale.model_sale_order"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('enteza_logistica.group_logistica_puesto'))]"/>
+    </record>
+
+</odoo>

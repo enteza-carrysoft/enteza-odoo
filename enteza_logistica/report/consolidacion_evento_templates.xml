@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="consolidacion_cuerpo">
+        <t t-if="not secciones">
+            <p>No hay pedidos que consolidar.</p>
+        </t>
+        <t t-foreach="secciones" t-as="seccion">
+            <div t-att-style="'page-break-before: always;' if not seccion_first else ''">
+                <h2>Consolidación: <span t-out="seccion['pedido'].name"/></h2>
+                <p>
+                    <strong>Destino:</strong>
+                    <span t-out="', '.join(seccion['destinos']) or 'Sin albarán de preparación'"/>
+                    <br/>
+                    <strong>Entrega:</strong>
+                    <span t-out="seccion['entrega_nombre']"/>
+                    <span t-out="seccion['entrega_direccion']"/>
+                </p>
+                <t t-foreach="seccion['naves']" t-as="bloque">
+                    <h3>
+                        <t t-if="bloque['nave']"><span t-out="bloque['nave'].name"/></t>
+                        <t t-else="">Sin nave</t>
+                    </h3>
+                    <table class="table table-sm o_main_table">
+                        <thead>
+                            <tr>
+                                <th>Artículo</th>
+                                <th class="text-end">Pedida</th>
+                                <th class="text-end">Hecha</th>
+                                <th>Unidad</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="bloque['lineas']" t-as="fila"
+                                t-att-class="'table-warning' if fila['incompleta'] else ''">
+                                <td><span t-out="fila['producto'].display_name"/></td>
+                                <td class="text-end"><span t-out="fila['pedida']"/></td>
+                                <td class="text-end"><span t-out="fila['hecha']"/></td>
+                                <td><span t-out="fila['unidad']"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </t>
+            </div>
+        </t>
+    </template>
+
+    <template id="consolidacion_sale">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="o" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="enteza_logistica.consolidacion_cuerpo">
+                            <t t-set="secciones" t-value="datos[doc.id]"/>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="consolidacion_batch">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="o" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="enteza_logistica.consolidacion_cuerpo">
+                            <t t-set="secciones" t-value="datos[doc.id]"/>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

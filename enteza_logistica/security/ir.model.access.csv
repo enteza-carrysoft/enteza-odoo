@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_nave_puesto,enteza.logistica.nave puesto,model_enteza_logistica_nave,group_logistica_puesto,1,0,0,0
+access_nave_responsable,enteza.logistica.nave responsable,model_enteza_logistica_nave,group_logistica_responsable,1,1,1,1
+access_lavado_puesto,enteza.logistica.lavado puesto,model_enteza_logistica_lavado,group_logistica_puesto,1,0,1,0
+access_lavado_responsable,enteza.logistica.lavado responsable,model_enteza_logistica_lavado,group_logistica_responsable,1,0,1,0
+access_liberar_parte_responsable,enteza.logistica.liberar.parte responsable,model_enteza_logistica_liberar_parte,group_logistica_responsable,1,1,1,1
+access_cambiar_fecha_responsable,enteza.logistica.cambiar.fecha responsable,model_enteza_logistica_cambiar_fecha,group_logistica_responsable,1,1,1,1

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_company_form_enteza_logistica" model="ir.ui.view">
+        <field name="name">res.company.form.enteza.logistica</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='general_info']" position="inside">
+                <group string="Logística: liberación de lavado" name="enteza_logistica_lavado">
+                    <field name="enteza_dia_liberacion"/>
+                    <field name="enteza_hora_liberacion" widget="float_time"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

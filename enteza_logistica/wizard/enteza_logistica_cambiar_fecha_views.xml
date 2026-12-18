@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_enteza_logistica_cambiar_fecha_form" model="ir.ui.view">
+        <field name="name">enteza.logistica.cambiar.fecha.form</field>
+        <field name="model">enteza.logistica.cambiar.fecha</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="lavado_id"/>
+                    <field name="fecha_actual"/>
+                    <field name="fecha_nueva"/>
+                    <field name="motivo"/>
+                </group>
+                <footer>
+                    <button name="action_confirmar" type="object" string="Cambiar fecha" class="btn-primary"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

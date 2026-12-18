@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="hoja_zona_cuerpo">
+        <h2>Hoja por zona: <span t-out="titulo"/></h2>
+        <t t-if="not naves">
+            <p>No hay movimientos que preparar.</p>
+        </t>
+        <t t-foreach="naves" t-as="bloque">
+            <h3>
+                <t t-if="bloque['nave']"><span t-out="bloque['nave'].name"/></t>
+                <t t-else="">Sin nave</t>
+            </h3>
+            <table class="table table-sm o_main_table">
+                <thead>
+                    <tr>
+                        <th>Artículo / pedido</th>
+                        <th class="text-end">Cantidad</th>
+                        <th class="text-end">Envases</th>
+                        <th class="text-end">Sueltas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <t t-foreach="bloque['articulos']" t-as="fila">
+                        <tr class="fw-bold">
+                            <td><span t-out="fila['producto'].display_name"/></td>
+                            <td class="text-end">
+                                <span t-out="fila['total']['cantidad_txt']"/>
+                                <span t-out="fila['total']['unidad']"/>
+                            </td>
+                            <td class="text-end"><t t-if="fila['total']['tiene_envase']"><span t-out="fila['total']['envases']"/> x <span t-out="fila['total']['envase']"/></t></td>
+                            <td class="text-end"><span t-out="fila['total']['sueltas_txt']"/></td>
+                        </tr>
+                        <tr t-foreach="fila['pedidos']" t-as="parte">
+                            <td class="ps-4">
+                                <t t-if="parte['pedido']"><span t-out="parte['pedido'].name"/></t>
+                                <t t-else="">Sin pedido</t>
+                            </td>
+                            <td class="text-end"><span t-out="parte['datos']['cantidad_txt']"/></td>
+                            <td class="text-end"><t t-if="parte['datos']['tiene_envase']"><span t-out="parte['datos']['envases']"/></t></td>
+                            <td class="text-end"><span t-out="parte['datos']['sueltas_txt']"/></td>
+                        </tr>
+                    </t>
+                </tbody>
+            </table>
+        </t>
+    </template>
+
+    <template id="hoja_zona_picking">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="o" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="enteza_logistica.hoja_zona_cuerpo">
+                            <t t-set="titulo" t-value="doc.name"/>
+                            <t t-set="naves" t-value="datos[doc.id]"/>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="hoja_zona_batch">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="o" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="enteza_logistica.hoja_zona_cuerpo">
+                            <t t-set="titulo" t-value="doc.name"/>
+                            <t t-set="naves" t-value="datos[doc.id]"/>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

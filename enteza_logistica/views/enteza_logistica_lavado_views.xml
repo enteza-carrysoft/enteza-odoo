@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_enteza_logistica_lavado_list" model="ir.ui.view">
+        <field name="name">enteza.logistica.lavado.list</field>
+        <field name="model">enteza.logistica.lavado</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-danger="vencido">
+                <field name="vencido" column_invisible="1"/>
+                <field name="order_id"/>
+                <field name="product_id"/>
+                <field name="nave_id"/>
+                <field name="tipo_lavado"/>
+                <field name="warehouse_id"/>
+                <field name="cantidad"/>
+                <field name="product_uom_id"/>
+                <field name="fecha_devolucion"/>
+                <field name="fecha_liberacion"/>
+                <field name="urgente" widget="badge" decoration-danger="urgente"/>
+                <field name="estado" widget="badge" decoration-success="estado == 'liberado'" decoration-warning="estado == 'abierto'"/>
+                <button name="action_terminar" type="object" string="Terminar" icon="fa-check"
+                        groups="enteza_logistica.group_logistica_puesto"
+                        invisible="estado != 'abierto'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_enteza_logistica_lavado_form" model="ir.ui.view">
+        <field name="name">enteza.logistica.lavado.form</field>
+        <field name="model">enteza.logistica.lavado</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_terminar" type="object" string="Terminar" class="btn-primary"
+                            groups="enteza_logistica.group_logistica_puesto"
+                            invisible="estado != 'abierto'"/>
+                    <button name="action_abrir_liberar_parte" type="object" string="Liberar parte"
+                            groups="enteza_logistica.group_logistica_responsable"
+                            invisible="estado != 'abierto'"/>
+                    <button name="action_abrir_cambiar_fecha" type="object" string="Cambiar fecha prevista"
+                            groups="enteza_logistica.group_logistica_responsable"
+                            invisible="estado != 'abierto'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="order_id"/>
+                            <field name="product_id"/>
+                            <field name="nave_id"/>
+                            <field name="tipo_lavado"/>
+                            <field name="warehouse_id"/>
+                            <field name="company_id"/>
+                        </group>
+                        <group>
+                            <field name="cantidad"/>
+                            <field name="product_uom_id"/>
+                            <field name="estado"/>
+                            <field name="urgente"/>
+                            <field name="vencido"/>
+                        </group>
+                    </group>
+                    <group string="Fechas">
+                        <field name="fecha_devolucion"/>
+                        <field name="fecha_liberacion_original"/>
+                        <field name="fecha_liberacion"/>
+                    </group>
+                    <group string="Trazabilidad">
+                        <field name="move_id"/>
+                        <field name="origen_id"/>
+                        <field name="liberado_por_id"/>
+                        <field name="motivo"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_enteza_logistica_lavado_pivot" model="ir.ui.view">
+        <field name="name">enteza.logistica.lavado.pivot</field>
+        <field name="model">enteza.logistica.lavado</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="product_id" type="row"/>
+                <field name="nave_id" type="row"/>
+                <field name="tipo_lavado" type="col"/>
+                <field name="cantidad" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_enteza_logistica_lavado_search" model="ir.ui.view">
+        <field name="name">enteza.logistica.lavado.search</field>
+        <field name="model">enteza.logistica.lavado</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="order_id"/>
+                <field name="nave_id"/>
+                <filter name="abiertos" string="Abiertos" domain="[('estado', '=', 'abierto')]"/>
+                <filter name="liberados" string="Liberados" domain="[('estado', '=', 'liberado')]"/>
+                <filter name="urgentes" string="Urgentes" domain="[('urgente', '=', True)]"/>
+                <filter name="vencidos" string="Vencidos sin terminar" domain="[('vencido', '=', True)]"/>
+                <group>
+                    <filter name="g_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                    <filter name="g_nave" string="Nave" context="{'group_by': 'nave_id'}"/>
+                    <filter name="g_tipo" string="Familia" context="{'group_by': 'tipo_lavado'}"/>
+                    <filter name="g_almacen" string="Almacén" context="{'group_by': 'warehouse_id'}"/>
+                    <filter name="g_pedido" string="Pedido" context="{'group_by': 'order_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_enteza_logistica_lavado" model="ir.actions.act_window">
+        <field name="name">Material en lavado</field>
+        <field name="res_model">enteza.logistica.lavado</field>
+        <field name="view_mode">list,pivot,form</field>
+        <field name="context">{'search_default_abiertos': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No hay material en lavado</p>
+            <p>El material devuelto de las familias con lavado aparece aquí hasta su fecha de liberación.</p>
+        </field>
+    </record>
+</odoo>
