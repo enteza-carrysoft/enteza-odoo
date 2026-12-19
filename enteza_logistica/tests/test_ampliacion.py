@@ -67,7 +67,10 @@ class TestAmpliacion(CongelacionCommon):
 
     def test_confirmar_desalineada(self):
         ampliacion = self._ampliacion(self.principal, confirmar=False)
-        ampliacion.write({'event_date': date(2027, 2, 21)})  # __system__: se salta la guarda
+        # La guarda de AC14 vale para todos (también el __system__): se descuadra por SQL.
+        self.env.cr.execute("UPDATE sale_order SET event_date = %s WHERE id = %s",
+                            (date(2027, 2, 21), ampliacion.id))
+        ampliacion.invalidate_recordset(['event_date'])
         with self.assertRaisesRegex(UserError, ampliacion._fields['event_date'].string):
             ampliacion.with_user(self.user_comercial).action_confirm()
 
@@ -118,7 +121,7 @@ class TestAmpliacion(CongelacionCommon):
         with self.assertRaises(ValidationError):
             presupuesto.write({'enteza_pedido_principal_id': presupuesto.id})
         # Tiene ampliaciones; como está confirmado, la guarda de `write` salta antes.
-        with self.assertRaises((UserError, ValidationError)):
+        with self.assertRaises(UserError):  # ValidationError también es UserError
             self.principal.write({'enteza_pedido_principal_id': self._alquiler().id})
         SaleOrder.create({'partner_id': self.contacto.id,  # mismo cliente comercial
                           'enteza_pedido_principal_id': self.principal.id})
@@ -144,7 +147,7 @@ class TestAmpliacion(CongelacionCommon):
             copia = self.principal.copy()
             self.assertFalse(copia.enteza_desbloqueado)
             self.assertEqual(copia.state, 'draft')
-            self.assertEqual(copia.enteza_estado_congelacion, 'no_aplica')
+            self.assertEqual(self._estado(copia), 'no_aplica')
 
     def test_sin_albaranes_de_alquiler(self):
         """AC24: estado actual de `enteza`: ni referencias ni albaranes."""

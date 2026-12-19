@@ -43,6 +43,19 @@ class CongelacionCommon(LogisticaCommon):
             'name': 'Contacto Cliente Test', 'parent_id': cls.cliente.id, 'type': 'contact'})
         cls.otro_cliente = cls.env['res.partner'].create({'name': 'Otro Cliente Test'})
 
+    def setUp(self):
+        super().setUp()
+        # Sin existencias, enteza_prestamo_intercompania no confirma: abre su asistente de
+        # préstamo y el pedido se queda en presupuesto (visto al ejecutarlas, 2026-12-20).
+        self._dar_stock(1000)
+
+    @staticmethod
+    def _estado(pedido):
+        """Estado leído de nuevo: el campo no se almacena y depende del reloj, así que tras
+        un `freeze_time` hay que sacarlo de la caché."""
+        pedido.invalidate_recordset(['enteza_estado_congelacion', 'enteza_congelado'])
+        return pedido.enteza_estado_congelacion
+
     def _alquiler(self, cantidad=10, confirmar=True, evento=EVENTO, desde=ENTREGA,
                   hasta=DEVOLUCION, partner=None, **extra):
         vals = {
@@ -64,7 +77,9 @@ class CongelacionCommon(LogisticaCommon):
                                      ).action_enteza_crear_ampliacion()
         ampliacion = self.env['sale.order'].browse(accion['res_id'])
         if cantidad:
-            ampliacion.write({'order_line': [Command.create({
+            # Como el formulario que abre el botón (contexto `in_rental_app`): sin él la línea
+            # no es de alquiler y sale hacia Clientes (visto al ejecutarlas, 2026-12-20).
+            ampliacion.with_context(in_rental_app=True).write({'order_line': [Command.create({
                 'product_id': self.producto.id, 'product_uom_qty': cantidad})]})
         if confirmar:
             ampliacion.action_confirm()

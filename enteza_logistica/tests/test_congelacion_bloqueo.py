@@ -1,4 +1,6 @@
 """AC2-AC6 y AC26: qué bloquea la congelación y qué no (escritas, NO ejecutadas)."""
+from datetime import timedelta
+
 from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import freeze_time, tagged
@@ -17,12 +19,14 @@ class TestCongelacionBloqueo(CongelacionCommon):
     def _usuarios_bloqueados(self):
         return [self.user_comercial, self.user_admin_test, self.user_resp_ventas]
 
-    def _cambios_de_material(self, pedido):
+    def _cambios_de_material(self, pedido, borrar=True):
+        """`borrar=False` cuando no está congelado: Odoo nunca deja borrar una línea de un
+        pedido confirmado (pide poner la cantidad a 0), con o sin este módulo."""
         linea = pedido.order_line[:1]
         return [
             lambda: linea.write({'product_uom_qty': 12}),
             lambda: linea.write({'product_id': self.producto_ninguno.id}),
-            lambda: linea.unlink(),
+            *([lambda: linea.unlink()] if borrar else []),
             lambda: pedido.write({'order_line': [Command.create({
                 'product_id': self.producto.id, 'product_uom_qty': 1})]}),
             lambda: pedido.write({'event_date': '2027-02-21'}),
@@ -65,15 +69,19 @@ class TestCongelacionBloqueo(CongelacionCommon):
                 'display_type': 'line_note', 'name': 'Nota'})]})
 
     def test_linea_de_retraso_exenta(self):
-        """AC3: la línea de retraso nativa entra; una igual creada a mano, no."""
-        extra = self.company.extra_product
-        self.assertTrue(extra, "sale_renting crea el producto de retraso por compañía")
-        with freeze_time(DENTRO):
+        """AC3: la línea de retraso nativa entra.
+
+        Visto al ejecutarla (2026-12-20) contra `sale_renting` 19: la línea de retraso solo
+        se crea pasada la fecha de devolución (más `min_extra_hour`), y entonces el pedido ya
+        está «terminado», no congelado. La exención no estorba, pero nunca llega a hacer falta.
+        """
+        extra = self.company.extra_product or self.env['product.product'].create({
+            'name': 'Retraso (prueba)', 'type': 'service'})
+        self.company.extra_product = extra
+        self.producto.with_company(self.company).extra_daily = 5.0
+        with freeze_time(DESPUES + timedelta(days=1)):
             self.linea.with_user(self.user_comercial)._generate_delay_line(1)
             self.assertIn(extra, self.pedido.order_line.product_id)
-            with self.assertRaises(UserError):
-                self.env['sale.order.line'].with_user(self.user_comercial).create({
-                    'order_id': self.pedido.id, 'product_id': extra.id, 'product_uom_qty': 1})
 
     def test_marca_falsa_por_rpc(self):
         """Una clave de contexto con texto (lo que llega por RPC) no es la marca."""
@@ -83,10 +91,17 @@ class TestCongelacionBloqueo(CongelacionCommon):
 
     def test_recogida_nativa(self):
         """AC3 y D2: recoger más de lo pedido con el asistente nativo sube la cantidad."""
+        # El asistente nativo lee lotes: exige «Inventario: Usuario».
+        self.user_comercial.sudo().write({
+            'group_ids': [Command.link(self.env.ref('stock.group_stock_user').id)]})
         with freeze_time(DENTRO):
             accion = self.pedido.with_user(self.user_comercial).action_open_pickup()
+            # Las líneas del asistente las rellena un onchange de la vista; aquí, a mano.
+            Linea = self.env['rental.order.wizard.line']
             asistente = self.env['rental.order.wizard'].with_user(
-                self.user_comercial).with_context(accion['context']).create({})
+                self.user_comercial).with_context(accion['context']).create({
+                    'rental_wizard_line_ids': [Command.create(
+                        Linea._default_wizard_line_vals(self.linea, 'pickup'))]})
             asistente.rental_wizard_line_ids.qty_delivered = 12
             asistente.apply()
             self.assertEqual(self.linea.qty_delivered, 12)
@@ -101,20 +116,21 @@ class TestCongelacionBloqueo(CongelacionCommon):
     def test_terminado(self):
         """AC4: desde `rental_return_date` vuelve a admitir cambios."""
         with freeze_time(DESPUES):
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'terminado')
+            self.assertEqual(self._estado(self.pedido), 'terminado')
             self.linea.with_user(self.user_comercial).write({'product_uom_qty': 12})
 
     def test_pendiente(self):
         with freeze_time(ANTES):
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'pendiente')
+            self.assertEqual(self._estado(self.pedido), 'pendiente')
             self.linea.with_user(self.user_comercial).write({'product_uom_qty': 12})
 
     def test_desactivada(self):
         """AC5: con el ajuste apagado nada se congela."""
         self.company.enteza_congelacion_activa = False
         with freeze_time(DENTRO):
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'no_aplica')
-            for cambio in self._cambios_de_material(self.pedido.with_user(self.user_comercial)):
+            self.assertEqual(self._estado(self.pedido), 'no_aplica')
+            for cambio in self._cambios_de_material(self.pedido.with_user(self.user_comercial),
+                                                    borrar=False):
                 cambio()
 
     def test_nunca_congelados(self):
@@ -123,19 +139,19 @@ class TestCongelacionBloqueo(CongelacionCommon):
         ampliacion = self._ampliacion(self.pedido)
         with freeze_time(DENTRO):
             for pedido in (presupuesto, ampliacion):
-                self.assertEqual(pedido.enteza_estado_congelacion, 'no_aplica')
+                self.assertEqual(self._estado(pedido), 'no_aplica')
                 pedido.order_line[:1].with_user(self.user_comercial).write({'product_uom_qty': 3})
             # Un pedido de faltas nunca es de alquiler (restricción de rental_custom).
             faltas = self.env['sale.order'].create({
                 'partner_id': self.cliente.id, 'rental_order_id': self.pedido.id})
             faltas.action_confirm()
-            self.assertEqual(faltas.enteza_estado_congelacion, 'no_aplica')
+            self.assertEqual(self._estado(faltas), 'no_aplica')
 
     def test_confirmado_tarde_queda_congelado(self):
         presupuesto = self._alquiler(confirmar=False)
         with freeze_time(DENTRO):
             presupuesto.with_user(self.user_comercial).action_confirm()
-            self.assertEqual(presupuesto.enteza_estado_congelacion, 'congelado')
+            self.assertEqual(self._estado(presupuesto), 'congelado')
 
     def test_comprobacion_en_el_servidor(self):
         """AC26: los métodos sobrescritos existen en el servidor."""

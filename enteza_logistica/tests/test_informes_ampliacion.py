@@ -13,7 +13,9 @@ class TestInformesAmpliacion(CongelacionCommon):
         self._dar_stock(500)
         self.principal = self._alquiler(cantidad=10)
         self.ampliacion = self._ampliacion(self.principal, cantidad=5)
-        self.albaran = self.ampliacion.order_line.move_ids.picking_id
+        # La ampliación tiene salida y devolución; el albarán compartido es el de salida.
+        self.albaran = self.ampliacion.order_line.move_ids.picking_id.filtered(
+            lambda p: p.picking_type_id.code == 'outgoing')
         self.etiqueta = 'Ampliación %s' % self.ampliacion.name
 
     def _informe(self, nombre):

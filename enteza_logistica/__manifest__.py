@@ -8,7 +8,7 @@
     # `rental_custom` >= 19.0.1.21.0 (envases y `qty_lost`): el manifiesto no admite versión
     # mínima; se documenta en readme/CONFIGURE.md y se instala antes.
     # `stock_picking_batch` (oleadas) lo exigen las hojas por zona y de consolidación.
-    # Sin `rental_multi_warehouse` ni `sale_stock_renting_extension` (AC25).
+    # Sin los módulos que calculan disponibilidad por su cuenta (AC25).
     'depends': [
         'stock',
         'stock_picking_batch',

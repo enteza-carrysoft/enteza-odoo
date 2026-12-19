@@ -16,7 +16,7 @@ class TestDesbloqueo(CongelacionCommon):
         """AC8 y AC9: con motivo; después el comercial cambia y queda traza."""
         with freeze_time(DENTRO):
             self.pedido.with_user(self.user_resp_ventas)._enteza_desbloquear('Boda ampliada')
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'desbloqueado')
+            self.assertEqual(self._estado(self.pedido), 'desbloqueado')
             linea = self.pedido.order_line.with_user(self.user_comercial)
             linea.write({'product_uom_qty': 12})
             self.pedido.with_user(self.user_comercial).write({'event_date': '2027-02-21'})
@@ -25,8 +25,7 @@ class TestDesbloqueo(CongelacionCommon):
             self.assertIn('Pedido desbloqueado', cuerpos)
             self.assertIn('Línea cambiada con el pedido desbloqueado', cuerpos)
             self.assertIn('Cambio con el pedido desbloqueado', cuerpos)
-            linea.unlink()
-            self.assertIn('Línea borrada', ' '.join(self.pedido.message_ids.mapped('body')))
+            # Borrar una línea de un pedido confirmado no lo permite Odoo (pide cantidad 0).
 
     def test_motivo_obligatorio(self):
         with freeze_time(DENTRO):
@@ -56,7 +55,7 @@ class TestDesbloqueo(CongelacionCommon):
                 with self.assertRaises(UserError):
                     pedido._enteza_volver_a_congelar(motivo)
             pedido._enteza_volver_a_congelar('Ya está')
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'congelado')
+            self.assertEqual(self._estado(self.pedido), 'congelado')
             with self.assertRaises(UserError):
                 self.pedido.order_line.with_user(self.user_comercial).write(
                     {'product_uom_qty': 12})
@@ -67,9 +66,9 @@ class TestDesbloqueo(CongelacionCommon):
         with freeze_time(DENTRO):
             self.pedido.with_user(self.user_resp_ventas)._enteza_desbloquear('Motivo')
         with freeze_time(DENTRO.replace(hour=23)):
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'desbloqueado')
+            self.assertEqual(self._estado(self.pedido), 'desbloqueado')
         with freeze_time(DESPUES):
-            self.assertEqual(self.pedido.enteza_estado_congelacion, 'terminado')
+            self.assertEqual(self._estado(self.pedido), 'terminado')
 
     def test_acceso_denegado(self):
         """AC10: comercial, Puesto, Responsable sin Ventas y Responsable de otra compañía."""

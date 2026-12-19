@@ -2,14 +2,14 @@
 <odoo>
     <menuitem id="menu_enteza_logistica_root" name="Logística de alquiler"
               parent="stock.menu_stock_root" sequence="40"
-              group_ids="enteza_logistica.group_logistica_puesto"/>
+              groups="enteza_logistica.group_logistica_puesto"/>
     <menuitem id="menu_enteza_logistica_lavado" name="Material en lavado"
               parent="menu_enteza_logistica_root" sequence="10"
               action="action_enteza_logistica_lavado"
-              group_ids="enteza_logistica.group_logistica_puesto"/>
+              groups="enteza_logistica.group_logistica_puesto"/>
     <menuitem id="menu_enteza_logistica_config" name="Configuración"
               parent="menu_enteza_logistica_root" sequence="90"
-              group_ids="enteza_logistica.group_logistica_responsable"/>
+              groups="enteza_logistica.group_logistica_responsable"/>
     <menuitem id="menu_enteza_logistica_naves" name="Naves"
               parent="menu_enteza_logistica_config" sequence="10"
               action="action_enteza_logistica_nave"/>

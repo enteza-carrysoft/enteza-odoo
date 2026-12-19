@@ -97,6 +97,8 @@ class LogisticaCommon(TransactionCase):
             'partner_id': self.cliente.id,
             'rental_start_date': desde,
             'rental_return_date': hasta,
+            # rental_custom no deja confirmar un alquiler sin fecha de evento
+            'event_date': fields.Date.to_date(desde),
             'order_line': [Command.create({
                 'product_id': (producto or self.producto).id,
                 'product_uom_qty': cantidad})]})

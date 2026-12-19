@@ -94,7 +94,7 @@ class SaleOrderLine(models.Model):
     # -------------------------------------------------------------------- traza
     def _enteza_lineas_desbloqueadas(self):
         return self.filtered(lambda l: not l.display_type
-                             and l.order_id.enteza_estado_congelacion == 'desbloqueado')
+                             and l.order_id._enteza_estado() == 'desbloqueado')
 
     def _enteza_descripcion(self):
         self.ensure_one()

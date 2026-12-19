@@ -3,6 +3,7 @@
 Necesitan las transferencias de alquiler activas (`_activar_albaranes`), que en `enteza` están
 apagadas desde el 2026-10-07: estas pruebas son [P], a repetir en la copia de pruebas.
 """
+from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
@@ -37,7 +38,9 @@ class TestAlbaranUnico(CongelacionCommon):
         self.assertTrue(albaran.printed)
         amp1 = self._ampliacion(self.principal, cantidad=5)
         amp2 = self._ampliacion(self.principal, cantidad=3)
-        self.assertEqual((amp1 | amp2).order_line.move_ids.picking_id, albaran)
+        salidas = (amp1 | amp2).order_line.move_ids.filtered(
+            lambda m: m.picking_type_id == albaran.picking_type_id)
+        self.assertEqual(salidas.picking_id, albaran)
         self.assertEqual(len(albaran.move_ids), 3)
         self.assertEqual(albaran.sale_id, self.principal)
         self.assertTrue(albaran.enteza_reimprimir)
@@ -54,10 +57,16 @@ class TestAlbaranUnico(CongelacionCommon):
         self.almacen.delivery_steps = 'pick_ship'
         principal = self._alquiler(cantidad=4)
         ampliacion = self._ampliacion(principal, cantidad=2)
-        for tipo in (self.almacen.pick_type_id, self.almacen.out_type_id):
-            albaranes = (principal | ampliacion).picking_ids.filtered(
-                lambda p, t=tipo: p.picking_type_id == t)
-            self.assertEqual(len(albaranes), 1, tipo.name)
+        # En la 19 el segundo paso no existe hasta validar el primero (se crea al empujar el
+        # material hacia `location_final_id`; visto al ejecutarla, 2026-12-20).
+        pedidos = principal | ampliacion
+        recogidas = pedidos.picking_ids.filtered(
+            lambda p: p.picking_type_id == self.almacen.pick_type_id)
+        self.assertEqual(len(recogidas), 1)
+        self._validar(recogidas)
+        salidas = pedidos.picking_ids.filtered(
+            lambda p: p.picking_type_id == self.almacen.out_type_id)
+        self.assertEqual(len(salidas), 1)
 
     def test_otros_movimientos_siguen_la_regla_nativa(self):
         """AC18: una línea nueva del principal (no es de ampliación) va a un albarán nuevo."""
@@ -91,7 +100,7 @@ class TestAlbaranUnico(CongelacionCommon):
         self.assertEqual(set(movimientos_amp.mapped('state')), {'cancel'})
         self.assertFalse(movimientos_amp.picking_id)
         self.assertNotEqual(albaran.state, 'cancel')
-        self.assertEqual(albaran.move_ids, self.principal.order_line.move_ids)
+        self.assertEqual(albaran.move_ids.sale_line_id.order_id, self.principal)
         self.assertTrue(albaran.enteza_reimprimir)
         self.assertIn('quitado del albarán', ' '.join(albaran.message_ids.mapped('body')))
 
@@ -105,6 +114,8 @@ class TestAlbaranUnico(CongelacionCommon):
         self.assertFalse(ampliacion.missing_from_order_allowed)
         with self.assertRaisesRegex(UserError, 'Registrar faltas'):
             devolucion.action_create_sale_order()
+        # Validar la devolución exige el grupo Puesto (spec 009: el material pasa a lavado).
+        self.env.user.sudo().write({'group_ids': [Command.link(self.g_puesto.id)]})
         self._validar(devolucion)
         for pedido, cantidad in ((self.principal, 10), (ampliacion, 5)):
             self.assertEqual(pedido.order_line.qty_returned, cantidad)

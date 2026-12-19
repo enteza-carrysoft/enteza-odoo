@@ -84,6 +84,16 @@ class SaleOrder(models.Model):
             return 'pendiente'
         return 'desbloqueado' if self.enteza_desbloqueado else 'congelado'
 
+    def _enteza_estado(self):
+        """Estado de congelación ahora mismo, para DECIDIR (bloquear, desbloquear, trazar).
+
+        El campo `enteza_estado_congelacion` no se almacena y depende del reloj: su valor se
+        queda en la caché de la transacción aunque pase la hora de congelación (visto al
+        ejecutar las pruebas con `freeze_time`, 2026-12-20). Las decisiones lo recalculan.
+        """
+        self.ensure_one()
+        return self._enteza_estado_en(fields.Datetime.now())
+
     def _search_enteza_congelado(self, operator, value):
         if operator not in ('=', '!=', 'in', 'not in'):
             return NotImplemented
@@ -106,7 +116,7 @@ class SaleOrder(models.Model):
         if self.env.uid == SUPERUSER_ID:
             return
         for pedido in self:
-            if pedido.enteza_estado_congelacion == 'congelado':
+            if pedido._enteza_estado() == 'congelado':
                 raise UserError(self.env._(
                     "El pedido %(pedido)s está congelado desde el %(fecha)s (preparación en "
                     "marcha): ya no se puede cambiar su material. Crea una ampliación desde el "
@@ -142,9 +152,9 @@ class SaleOrder(models.Model):
         con_cambios._enteza_exigir_no_congelado()  # AC2, antes de escribir
         self._enteza_exigir_sin_ampliaciones_confirmadas(cambios)  # AC15
         self._enteza_exigir_cabecera_de_principal(vals, cambios)  # AC14
-        vigilados = self.filtered(lambda p: p.enteza_estado_congelacion in (
+        vigilados = self.filtered(lambda p: p._enteza_estado() in (
             'congelado', 'desbloqueado') or p._enteza_ampliaciones_confirmadas())
-        estados = {p.id: p.enteza_estado_congelacion for p in vigilados}
+        estados = {p.id: p._enteza_estado() for p in vigilados}
         foto = vigilados._enteza_foto_cabecera()
         res = super().write(vals)
         vigilados._enteza_comprobar_despues(estados, foto)
@@ -236,7 +246,7 @@ class SaleOrder(models.Model):
         self.ensure_one()
         self._enteza_exigir_responsable()
         motivo = self._enteza_motivo_valido(motivo)
-        if self.enteza_estado_congelacion != 'congelado':
+        if self._enteza_estado() != 'congelado':
             raise UserError(self.env._("Solo se puede desbloquear un pedido congelado."))
         self.with_context(**{CLAVE_DESBLOQUEO: MARCA_DESBLOQUEO}).write(
             {'enteza_desbloqueado': True})
@@ -263,8 +273,11 @@ class SaleOrder(models.Model):
 
     # -------------------------------------------------------------------- traza
     def _enteza_nota(self, texto):
-        """Nota en el historial (AC9). `texto` se escapa."""
-        self.message_post(body=Markup('<p>%s</p>') % texto, subtype_xmlid='mail.mt_note')
+        """Nota en el historial (AC9) de cada pedido de `self`. `texto` se escapa.
+
+        `message_post` exige un solo registro (visto al ejecutar las pruebas, 2026-12-20)."""
+        for pedido in self:
+            pedido.message_post(body=Markup('<p>%s</p>') % texto, subtype_xmlid='mail.mt_note')
 
     def _enteza_traza_cabecera(self, foto):
         for pedido in self:

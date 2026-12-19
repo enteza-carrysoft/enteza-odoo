@@ -88,6 +88,9 @@ class TestDisponibilidad(LogisticaCommon):
     def test_disponibilidad_del_prestamo_refleja_el_lavado(self):
         """AC14: `enteza.disponibilidad` recoge el lavado sin segundo término."""
         pedido = self._pedido_domingo(4200)
+        # Primero la recogida: sin albaranes, `qty_returned` solo mueve Alquiler → Stock, y sin
+        # una salida antes el stock subiría a 9.200 (visto al ejecutarla, 2026-12-20).
+        pedido.order_line.qty_delivered = 4200
         pedido.order_line.qty_returned = 4200
         self._lavado(pedido.order_line, 400, self.domingo, self.miercoles)
         motor = self.env['enteza.disponibilidad']

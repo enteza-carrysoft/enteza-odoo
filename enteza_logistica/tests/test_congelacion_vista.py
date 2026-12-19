@@ -12,16 +12,16 @@ class TestCongelacionVista(CongelacionCommon):
         presupuesto = self._alquiler(confirmar=False)
         ampliacion = self._ampliacion(pedido)
         with freeze_time(ANTES):
-            self.assertEqual(pedido.enteza_estado_congelacion, 'pendiente')
+            self.assertEqual(self._estado(pedido), 'pendiente')
         with freeze_time(DENTRO):
-            self.assertEqual(pedido.enteza_estado_congelacion, 'congelado')
-            self.assertEqual(presupuesto.enteza_estado_congelacion, 'no_aplica')
-            self.assertEqual(ampliacion.enteza_estado_congelacion, 'no_aplica')
+            self.assertEqual(self._estado(pedido), 'congelado')
+            self.assertEqual(self._estado(presupuesto), 'no_aplica')
+            self.assertEqual(self._estado(ampliacion), 'no_aplica')
         with freeze_time(DESPUES):
-            self.assertEqual(pedido.enteza_estado_congelacion, 'terminado')
+            self.assertEqual(self._estado(pedido), 'terminado')
         self.company.enteza_congelacion_activa = False
         with freeze_time(DENTRO):
-            self.assertEqual(pedido.enteza_estado_congelacion, 'no_aplica')
+            self.assertEqual(self._estado(pedido), 'no_aplica')
 
     def test_filtro_congelados(self):
         congelado = self._alquiler()
