@@ -1,6 +1,7 @@
 from markupsafe import Markup
 
 from odoo import models
+from odoo.fields import Domain
 from odoo.exceptions import UserError
 
 GRUPO_ALBARANES = 'sale_stock_renting.group_rental_stock_picking'
@@ -16,8 +17,10 @@ class StockMove(models.Model):
         `hecho=False`: antes de validar (estado no hecho ni cancelado); `hecho=True`: ya hecho.
         """
         self.ensure_one()
-        if not self.env.user.has_group(GRUPO_ALBARANES):
-            return False  # la misma comprobación que el nativo para subir `qty_returned`
+        if not self.env['res.groups']._is_feature_enabled(GRUPO_ALBARANES):
+            # La misma comprobación que `sale_stock_renting` 19 para subir `qty_returned`
+            # (mira el grupo del superusuario, no el del usuario que valida).
+            return False
         if hecho:
             if self.state != 'done':
                 return False
@@ -92,14 +95,17 @@ class StockMove(models.Model):
 
     def _search_picking_for_assignation_domain(self, *args, **kwargs):
         """AC17/AC18: solo para la ampliación, el albarán del principal vale aunque esté
-        impreso. El término `('printed', '=', False)` se sustituye por otro que acepta los dos
-        valores (misma aridad: no descuadra los operadores del dominio)."""
+        impreso: la condición sobre `printed` se sustituye por «siempre cierto».
+
+        Se trabaja con `Domain`, no con listas: con las transferencias de alquiler activas,
+        `sale_stock_renting` 19 devuelve el dominio ya optimizado como objeto `Domain`
+        (verificado en el código de Enterprise 19), justo en las salidas hacia la ubicación de
+        alquiler. `Domain(...)` acepta igual la lista de `stock`."""
         domain = super()._search_picking_for_assignation_domain(*args, **kwargs)
-        if not isinstance(domain, list) or not self[:1]._enteza_es_de_ampliacion():
+        if not self[:1]._enteza_es_de_ampliacion():
             return domain
-        return [('printed', 'in', (True, False))
-                if isinstance(t, (list, tuple)) and len(t) == 3 and t[0] == 'printed' else t
-                for t in domain]
+        return Domain(domain).map_conditions(
+            lambda cond: Domain.TRUE if cond.field_expr == 'printed' else cond)
 
     def _assign_picking_post_process(self, new=False):
         """AC19/AC21: marca y mensajes. Corre dentro del `_assign_picking` nativo y con el
