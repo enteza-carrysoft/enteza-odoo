@@ -10,6 +10,11 @@
                     <field name="enteza_dia_liberacion"/>
                     <field name="enteza_hora_liberacion" widget="float_time"/>
                 </group>
+                <group string="Logística: congelación de pedidos" name="enteza_logistica_congelacion">
+                    <field name="enteza_congelacion_activa"/>
+                    <field name="enteza_congelacion_dia"/>
+                    <field name="enteza_congelacion_hora" widget="float_time"/>
+                </group>
             </xpath>
         </field>
     </record>

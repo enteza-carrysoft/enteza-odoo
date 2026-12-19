@@ -19,3 +19,14 @@
    Puesto a ciertos almacenes.
 5. Los registros de lavado solo nacen con **«Transferencias de alquiler»** activo (otro spec).
    Con él desactivado solo actúa la proyección de lo pendiente de devolver.
+
+Congelación de pedidos (19.0.2.0.0)
+-----------------------------------
+
+* En la ficha de cada compañía, grupo «Logística: congelación de pedidos»: activar «Congelar
+  pedidos de alquiler» y elegir el día de la semana y la hora local. **Al instalar está
+  desactivada en todas las compañías.**
+* Los Responsables logísticos que vayan a desbloquear pedidos necesitan además «Ventas: Todos los
+  documentos» (ver Uso).
+* El albarán único solo actúa con «Transferencias de alquiler» activo; hoy está desactivado en
+  `enteza`, así que la congelación y las ampliaciones funcionan sin albaranes.

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_enteza_reimprimir" model="ir.ui.view">
+        <field name="name">stock.picking.form.enteza.reimprimir</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <field name="enteza_reimprimir" invisible="1"/>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not enteza_reimprimir">
+                    Ampliado: volver a imprimir. Se ha añadido o quitado material de una ampliación
+                    después de imprimir este albarán.
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="vpicktree_enteza_reimprimir" model="ir.ui.view">
+        <field name="name">stock.picking.list.enteza.reimprimir</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="decoration-warning">enteza_reimprimir</attribute>
+            </xpath>
+            <xpath expr="//field[@name='state']" position="before">
+                <field name="enteza_reimprimir" widget="boolean" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

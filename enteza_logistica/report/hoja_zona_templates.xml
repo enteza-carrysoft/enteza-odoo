@@ -32,7 +32,7 @@
                         </tr>
                         <tr t-foreach="fila['pedidos']" t-as="parte">
                             <td class="ps-4">
-                                <t t-if="parte['pedido']"><span t-out="parte['pedido'].name"/></t>
+                                <t t-if="parte['pedido']"><span t-out="parte['etiqueta']"/></t>
                                 <t t-else="">Sin pedido</t>
                             </td>
                             <td class="text-end"><span t-out="parte['datos']['cantidad_txt']"/></td>

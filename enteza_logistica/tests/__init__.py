@@ -5,3 +5,10 @@ from . import test_liberacion
 from . import test_seguridad
 from . import test_informes
 from . import test_instalacion
+from . import test_congelacion_fecha
+from . import test_congelacion_bloqueo
+from . import test_congelacion_vista
+from . import test_desbloqueo
+from . import test_ampliacion
+from . import test_albaran_unico
+from . import test_informes_ampliacion

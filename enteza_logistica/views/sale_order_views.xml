@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Lo heredan también los formularios de alquiler (sale_renting extiende sale.view_order_form). -->
+    <record id="view_order_form_enteza_congelacion" model="ir.ui.view">
+        <field name="name">sale.order.form.enteza.congelacion</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="enteza_estado_congelacion" invisible="1"/>
+                <button name="action_enteza_crear_ampliacion" type="object" string="Crear ampliación"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="not is_rental_order or state != 'sale' or rental_order_id or enteza_pedido_principal_id"/>
+                <button name="action_enteza_abrir_desbloqueo" type="object" string="Desbloquear"
+                        groups="enteza_logistica.group_logistica_responsable"
+                        invisible="enteza_estado_congelacion != 'congelado'"/>
+                <button name="action_enteza_abrir_recongelar" type="object" string="Volver a congelar"
+                        groups="enteza_logistica.group_logistica_responsable"
+                        invisible="enteza_estado_congelacion != 'desbloqueado'"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_enteza_ver_ampliaciones" type="object" class="oe_stat_button"
+                        icon="fa-plus-square" invisible="not enteza_ampliacion_count">
+                    <field name="enteza_ampliacion_count" widget="statinfo" string="Ampliaciones"/>
+                </button>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="before">
+                <div class="alert alert-warning" role="alert"
+                     invisible="enteza_estado_congelacion != 'congelado'">
+                    Congelado desde el <field name="enteza_congelado_desde" readonly="1" class="oe_inline"/>:
+                    la preparación está en marcha y los cambios de material van como ampliación.
+                </div>
+                <div class="alert alert-info" role="alert"
+                     invisible="enteza_estado_congelacion != 'pendiente'">
+                    Se congelará el <field name="enteza_congelado_desde" readonly="1" class="oe_inline"/>:
+                    desde entonces los cambios de material irán como ampliación.
+                </div>
+                <div class="alert alert-secondary" role="alert"
+                     invisible="enteza_estado_congelacion != 'desbloqueado'">
+                    Desbloqueado por el Responsable logístico: los cambios de material quedan en el historial.
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='payment_term_id']" position="after">
+                <field name="enteza_pedido_principal_id" readonly="1"
+                       invisible="not enteza_pedido_principal_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_enteza_congelacion" model="ir.ui.view">
+        <field name="name">sale.order.search.enteza.congelacion</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='my_sale_orders_filter']" position="after">
+                <filter name="enteza_congelados" string="Congelados"
+                        domain="[('enteza_congelado', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="rental_order_view_search_enteza_congelacion" model="ir.ui.view">
+        <field name="name">sale.order.rental.search.enteza.congelacion</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale_renting.rental_order_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='rental_late_orders']" position="after">
+                <filter name="enteza_congelados" string="Congelados"
+                        domain="[('enteza_congelado', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

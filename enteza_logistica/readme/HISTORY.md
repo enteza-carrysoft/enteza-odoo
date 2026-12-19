@@ -1,3 +1,12 @@
+19.0.2.0.0
+~~~~~~~~~~
+
+* Congelación de pedidos de alquiler, desbloqueo del Responsable con motivo, pedidos de
+  ampliación y albarán único (spec 010).
+* Los informes de la 19.0.1.0.0 muestran las ampliaciones en filas propias debajo de su principal.
+* Pruebas escritas y **no ejecutadas**; las que necesitan albaranes quedan pendientes de la copia
+  de pruebas.
+
 19.0.1.0.0
 ~~~~~~~~~~
 

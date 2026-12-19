@@ -6,7 +6,7 @@
         </t>
         <t t-foreach="secciones" t-as="seccion">
             <div t-att-style="'page-break-before: always;' if not seccion_first else ''">
-                <h2>Consolidación: <span t-out="seccion['pedido'].name"/></h2>
+                <h2>Consolidación: <span t-out="seccion['titulo']"/></h2>
                 <p>
                     <strong>Destino:</strong>
                     <span t-out="', '.join(seccion['destinos']) or 'Sin albarán de preparación'"/>
@@ -32,7 +32,10 @@
                         <tbody>
                             <tr t-foreach="bloque['lineas']" t-as="fila"
                                 t-att-class="'table-warning' if fila['incompleta'] else ''">
-                                <td><span t-out="fila['producto'].display_name"/></td>
+                                <td>
+                                    <span t-out="fila['producto'].display_name"/>
+                                    <t t-if="fila['etiqueta']"><br/><small t-out="fila['etiqueta']"/></t>
+                                </td>
                                 <td class="text-end"><span t-out="fila['pedida']"/></td>
                                 <td class="text-end"><span t-out="fila['hecha']"/></td>
                                 <td><span t-out="fila['unidad']"/></td>

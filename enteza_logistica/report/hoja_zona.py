@@ -36,14 +36,23 @@ class ReportHojaZonaBase(models.AbstractModel):
                 filas.append({
                     'producto': producto,
                     'total': self._enteza_desglose(producto, articulo['total']),
-                    'pedidos': [
-                        {'pedido': self.env['sale.order'].browse(pid),
-                         'datos': self._enteza_desglose(producto, cantidad)}
-                        for pid, cantidad in sorted(articulo['pedidos'].items())
-                    ],
+                    'pedidos': self._enteza_filas_pedido(producto, articulo['pedidos']),
                 })
             resultado.append({'nave': entrada['nave'], 'articulos': filas})
         return resultado
+
+    @api.model
+    def _enteza_filas_pedido(self, producto, cantidades):
+        """Filas por pedido de origen, con las ampliaciones debajo de su principal (AC23)."""
+        filas = []
+        for pid, cantidad in cantidades.items():
+            pedido = self.env['sale.order'].browse(pid)
+            filas.append({
+                'pedido': pedido,
+                'etiqueta': self._enteza_etiqueta_pedido(pedido) if pedido else '',
+                'datos': self._enteza_desglose(producto, cantidad)})
+        return sorted(filas, key=lambda f: self._enteza_clave_pedido(f['pedido'])
+                      if f['pedido'] else ('~', 0, ''))
 
     @api.model
     def _get_report_values(self, docids, data=None):

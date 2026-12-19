@@ -21,3 +21,20 @@ de faltantes, rutas ni conductores. Los artículos con número de serie quedan f
 **Advertencia.** Configurar una familia de lavado **cambia la disponibilidad que ve el
 comercial** en cuanto hay pedidos afectados. Sin categorías configuradas todo es `ninguno` y no
 cambia nada.
+
+Congelación de pedidos y ampliaciones (spec 010)
+------------------------------------------------
+
+* **Congelación**: un pedido de alquiler confirmado no admite cambios de material (líneas,
+  cliente, fechas, almacén, entrega, compañía ni cancelación) desde un día y hora de la semana
+  configurables antes del evento (por defecto, el martes a las 09:00) hasta su fecha de
+  devolución. Solo el Responsable logístico puede desbloquearlo, con motivo, y todo queda en el
+  historial.
+* **Ampliaciones**: los cambios tardíos van en un pedido nuevo enlazado al principal, creado con
+  «Crear ampliación». Copia la cabecera del principal y nace sin líneas: el recargo lo pone el
+  comercial a mano.
+* **Albarán único**: con las transferencias de alquiler activas, el material de la ampliación
+  sale en el mismo albarán que el del principal, aunque ya esté impreso (queda marcado «Ampliado:
+  volver a imprimir»).
+
+No calcula el recargo ni factura principal y ampliación en una sola factura.

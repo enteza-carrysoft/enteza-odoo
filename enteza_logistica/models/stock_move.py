@@ -1,3 +1,5 @@
+from markupsafe import Markup
+
 from odoo import models
 from odoo.exceptions import UserError
 
@@ -75,4 +77,38 @@ class StockMove(models.Model):
         vals = [v for v in vals if v['cantidad'] > 0]
         if vals:
             self.env['enteza.logistica.lavado'].create(vals)  # sin privilegios: ACL del Puesto
+        return res
+
+    # ------------------------------------------------ albarán único (spec 010)
+    def _enteza_es_de_ampliacion(self):
+        """Movimiento de una ampliación con la referencia de stock de su principal.
+
+        Sale de campos del pedido, no del contexto: no se puede falsear por RPC.
+        """
+        self.ensure_one()
+        pedido = self.sale_line_id.order_id
+        principal = pedido.enteza_pedido_principal_id
+        return bool(principal and self.reference_ids & principal.stock_reference_ids)
+
+    def _search_picking_for_assignation_domain(self, *args, **kwargs):
+        """AC17/AC18: solo para la ampliación, el albarán del principal vale aunque esté
+        impreso. El término `('printed', '=', False)` se sustituye por otro que acepta los dos
+        valores (misma aridad: no descuadra los operadores del dominio)."""
+        domain = super()._search_picking_for_assignation_domain(*args, **kwargs)
+        if not isinstance(domain, list) or not self[:1]._enteza_es_de_ampliacion():
+            return domain
+        return [('printed', 'in', (True, False))
+                if isinstance(t, (list, tuple)) and len(t) == 3 and t[0] == 'printed' else t
+                for t in domain]
+
+    def _assign_picking_post_process(self, new=False):
+        """AC19/AC21: marca y mensajes. Corre dentro del `_assign_picking` nativo y con el
+        entorno que trae (sin `sudo()` propio)."""
+        res = super()._assign_picking_post_process(new=new)
+        de_ampliacion = self.filtered(lambda m: m.picking_id and m._enteza_es_de_ampliacion())
+        for albaran in de_ampliacion.picking_id:
+            pedidos = de_ampliacion.filtered(lambda m: m.picking_id == albaran
+                                             ).sale_line_id.order_id
+            for ampliacion in pedidos:
+                ampliacion._enteza_aviso_albaran(albaran, new)
         return res

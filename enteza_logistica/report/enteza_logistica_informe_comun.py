@@ -76,5 +76,18 @@ class EntezaLogisticaInforme(models.AbstractModel):
         return bool(linea.is_rental and producto.type == 'consu' and producto.rent_ok)
 
     @api.model
+    def _enteza_etiqueta_pedido(self, pedido):
+        """Rótulo de las filas de un pedido: las ampliaciones se distinguen (spec 010, AC23)."""
+        if pedido.enteza_pedido_principal_id:
+            return self.env._("Ampliación %(pedido)s", pedido=pedido.name)
+        return pedido.name
+
+    @api.model
+    def _enteza_clave_pedido(self, pedido):
+        """Orden: cada principal y, justo debajo, sus ampliaciones."""
+        cabeza = pedido.enteza_pedido_principal_id or pedido
+        return (cabeza.name or '', 1 if pedido.enteza_pedido_principal_id else 0, pedido.name or '')
+
+    @api.model
     def _enteza_distintos(self, a, b, rounding):
         return float_compare(a, b, precision_rounding=rounding) != 0

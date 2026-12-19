@@ -14,3 +14,22 @@
 * Para validar la devolución de material que se lava hay que tener el grupo «Logística: Puesto de
   almacén». Un Puesto con almacenes asignados no puede validar devoluciones de pedidos de otro
   almacén: la validación se detiene entera con «acceso denegado».
+
+Congelación y ampliaciones (19.0.2.0.0)
+---------------------------------------
+
+* El formulario del pedido avisa de cuándo se congelará y, una vez congelado, desde cuándo. El
+  filtro «Congelados» está en Ventas y en Alquiler.
+* **Desbloquear** y **Volver a congelar** (botones del pedido) piden un motivo obligatorio. Los
+  usa el Responsable logístico, que necesita también **«Ventas: Todos los documentos»** para
+  poder editar los pedidos de cualquier comercial. Mientras el pedido está desbloqueado, cada
+  cambio de material queda anotado en el historial.
+* **Crear ampliación** (pedidos de alquiler confirmados): abre un presupuesto nuevo con la misma
+  cabecera (cliente, direcciones, fechas, almacén, tarifa, días facturables…) y sin líneas. El
+  botón «Ampliaciones (n)» del principal las lista. La cabecera de una ampliación no se cambia:
+  sigue la del principal. Un principal con ampliaciones confirmadas no se puede cancelar ni
+  cambiar de cabecera: hay que cancelar antes las ampliaciones.
+* **«Ampliado: volver a imprimir»** aparece en un albarán ya impreso al que se añade o del que se
+  quita material de una ampliación. Se quita al imprimirlo de nuevo.
+* **Faltas con varios pedidos en el albarán**: validar la devolución sin dejar nada pendiente y
+  después «Registrar faltas» en cada pedido. «Facturar las Faltas» no sirve en ese albarán.
