@@ -181,6 +181,22 @@
 
                 <!-- Resumen -->
                 <div invisible="paso != 'resumen'">
+                    <field name="aviso_plaza" invisible="1"/>
+                    <div class="alert alert-danger" role="alert" invisible="not aviso_plaza">
+                        El pedido tiene una línea de precio por plaza puesta a mano y el cobro es
+                        por artículo: se cobraría la plaza y además el material. El asistente no
+                        la borra.
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="not aviso_descuento">
+                        <p>Líneas puestas a mano con un 100 % de descuento (el asistente no las
+                            cambia):</p>
+                        <field name="aviso_descuento" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not aviso_modificadas">
+                        <p>Líneas de la pasada anterior que han cambiado desde entonces; al añadir
+                            se sustituyen:</p>
+                        <field name="aviso_modificadas" readonly="1"/>
+                    </div>
                     <p class="text-muted">Puedes cambiar cantidades y artículos, quitar líneas o
                         añadir otras. En rojo, lo que falta para esas fechas; en naranja, una
                         cantidad que no llena envases enteros.</p>
@@ -218,6 +234,8 @@
                             invisible="paso == 'p1'"/>
                     <button name="action_siguiente" type="object" string="Siguiente"
                             class="btn-primary" invisible="paso == 'resumen'"/>
+                    <button name="action_anadir" type="object" string="Añadir al pedido"
+                            class="btn-primary" invisible="paso != 'resumen'"/>
                     <button name="action_recalcular_disponibilidad" type="object"
                             string="Recalcular disponibilidad" invisible="paso != 'resumen'"/>
                     <button name="action_volver_a_calcular" type="object"

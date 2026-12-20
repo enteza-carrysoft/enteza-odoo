@@ -128,3 +128,31 @@ class AsistenteBodaCase(TransactionCase):
         pedido = pedido or self._pedido()
         accion = pedido.action_enteza_asistente_boda()
         return self.env['enteza.boda.asistente'].browse(accion['res_id'])
+
+    def _caso_ac10(self, pedido=None, **cambios):
+        asistente = self._asistente(pedido)
+        vals = {
+            'plazas': 200, 'cobro': 'plaza', 'precio_plaza': 16.5, 'con_coctel': False,
+            'con_banquete': True, 'con_barra': True, 'con_cafe': False, 'con_sala': False,
+            'silla_id': self.silla_bambu.id, 'cojin_id': self.cojin.id,
+            'servilleta_id': self.servilleta_naval.id, 'platos': '2', 'con_cuchara': False,
+            'con_pescado': False, 'con_postre': False, 'con_pan': False,
+            'vajilla_id': self.monasterio.id, 'cuberteria_id': False,
+            'cristaleria_id': self.ducado.id, 'copa_agua': False, 'copa_tinto': True,
+            'copa_blanco': False, 'copa_cava': False, 'duracion_barra': 'normal',
+            'margen': '10', 'camareros': 20,
+            'mesa_ids': [Command.create({
+                'formato_id': self.formato.id, 'comensales': 10, 'plazas': 200,
+                'mantel_id': self.mantel_paris.id, 'muleton_id': self.muleton.id})]}
+        vals.update(cambios)
+        asistente.write(vals)
+        return asistente
+
+    @staticmethod
+    def _cantidades(asistente, momento=None):
+        resultado = {}
+        for linea in asistente.linea_ids:
+            if momento in (None, linea.momento):
+                resultado[linea.product_id] = resultado.get(linea.product_id, 0) + \
+                    linea.product_uom_qty
+        return resultado

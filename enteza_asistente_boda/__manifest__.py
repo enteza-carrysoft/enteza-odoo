@@ -1,6 +1,6 @@
 {
     'name': 'Enteza - Asistente de boda para pedidos de alquiler',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Sales/Rental',
     'summary': 'Preguntas encadenadas que proponen el material de una boda',
     'author': 'Enteza',
