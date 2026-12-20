@@ -26,6 +26,12 @@ class AsistenteBodaCase(TransactionCase):
         cls.caja_25 = cls.env['uom.uom'].create({
             'name': 'Caja 25 (test)', 'relative_uom_id': cls.unidad.id, 'relative_factor': 25})
 
+        # La copia de pruebas trae la configuración sembrada: se archiva dentro de la
+        # transacción de la prueba para que solo cuente la de aquí.
+        for modelo in ('enteza.boda.formato.mesa', 'enteza.boda.regla', 'enteza.boda.silla',
+                       'enteza.boda.coleccion'):
+            cls.env[modelo].search([]).write({'active': False})
+
         p = cls._articulo
         cls.mesa = p('T2552', 'MESA 180Ø TEST')
         cls.muleton = p('T4008', 'MULETON 200-180Ø ELASTICO TEST')
@@ -54,10 +60,30 @@ class AsistenteBodaCase(TransactionCase):
             'cojin_ids': [Command.create({'product_id': cls.cojin.id})]})
         cls.silla_colonial = Silla.create({'product_id': cls.silla_colonial_p.id})
 
+        Coleccion = cls.env['enteza.boda.coleccion']
+        cls.monasterio = Coleccion.create({
+            'name': 'Monasterio test', 'tipo': 'vajilla',
+            'pieza_ids': [Command.create({'pieza': 'llano', 'product_id': cls.plato.id})]})
+        cls.ducado = Coleccion.create({
+            'name': 'Ducado test', 'tipo': 'cristaleria',
+            'pieza_ids': [Command.create({'pieza': 'copa_tinto', 'product_id': cls.copa.id})]})
+        Regla = cls.env['enteza.boda.regla']
+        cls.regla_vaso = Regla.create({
+            'momento': 'barra', 'destino': 'producto', 'product_id': cls.vaso.id,
+            'base': 'plaza', 'factor': 4.65, 'factor_duracion': True})
+        cls.regla_llano = Regla.create({
+            'momento': 'banquete', 'destino': 'pieza', 'pieza': 'llano', 'base': 'plato',
+            'factor': 1.0, 'aplica_margen': True})
+        cls.regla_tinto = Regla.create({
+            'momento': 'banquete', 'condicion': 'copa_tinto', 'destino': 'pieza',
+            'pieza': 'copa_tinto', 'base': 'plaza', 'factor': 1.0, 'aplica_margen': True})
+
         Ajustes = cls.env['enteza.boda.ajustes']
         cls.ajustes_a = Ajustes.search([('company_id', '=', cls.company_a.id)])
         valores = {'producto_plaza_id': cls.plaza.id, 'servilleta_defecto_id':
-                   cls.servilleta_naval.id, 'plazas_por_camarero': 10, 'margen_defecto': '10'}
+                   cls.servilleta_naval.id, 'plazas_por_camarero': 10, 'margen_defecto': '10',
+                   'servilleta_coctel_id': False, 'servilleta_coctel_factor': 1.0,
+                   'duracion_corta': 0.7, 'duracion_larga': 1.3}
         if cls.ajustes_a:
             cls.ajustes_a.write(valores)
         else:
@@ -90,6 +116,13 @@ class AsistenteBodaCase(TransactionCase):
         valores.update(vals)
         return self.env['sale.order'].with_company(company).with_context(
             in_rental_app=True).create(valores)
+
+    def _confirmar(self, pedido):
+        """Sin existencias, el módulo de préstamo abre su diálogo en vez de confirmar (y no
+        da error): se da por aceptado, que es lo que haría el comercial."""
+        pedido.with_context(enteza_prestamo_aceptado=True).action_confirm()
+        self.assertEqual(pedido.state, 'sale')
+        return pedido
 
     def _asistente(self, pedido=None):
         pedido = pedido or self._pedido()

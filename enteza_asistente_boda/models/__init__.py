@@ -7,3 +7,4 @@ from . import asistente
 from . import asistente_dominios
 from . import asistente_mesa
 from . import asistente_linea
+from . import asistente_calculo

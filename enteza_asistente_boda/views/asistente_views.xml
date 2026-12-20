@@ -181,20 +181,33 @@
 
                 <!-- Resumen -->
                 <div invisible="paso != 'resumen'">
+                    <p class="text-muted">Puedes cambiar cantidades y artículos, quitar líneas o
+                        añadir otras. En rojo, lo que falta para esas fechas; en naranja, una
+                        cantidad que no llena envases enteros.</p>
                     <field name="linea_ids">
                         <list editable="bottom" decoration-danger="estado == 'falta'"
+                              decoration-warning="estado != 'falta' and no_multiplo"
                               decoration-muted="sin_control">
                             <field name="momento"/>
-                            <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="company_id" column_invisible="1"/>
+                            <field name="categ_origen_id" column_invisible="1"/>
+                            <field name="uom_unidad_id" column_invisible="1"/>
+                            <field name="product_id" options="{'no_create': True, 'no_open': True}"
+                                   domain="[('rent_ok', '=', True), ('type', '=', 'consu'),
+                                            ('uom_id', '=', uom_unidad_id),
+                                            ('company_id', 'in', [False, company_id]),
+                                            ('categ_id', '=?', categ_origen_id)]"/>
                             <field name="product_uom_qty"/>
                             <field name="envases"/>
-                            <field name="disponible"/>
-                            <field name="prestable"/>
-                            <field name="falta"/>
+                            <field name="no_multiplo" column_invisible="1"/>
+                            <field name="disponible" invisible="sin_control"/>
+                            <field name="prestable" invisible="sin_control"/>
+                            <field name="falta" invisible="sin_control"/>
                             <field name="estado" column_invisible="1"/>
-                            <field name="sin_control" column_invisible="1"/>
+                            <field name="sin_control" optional="hide"/>
                             <field name="linea_existente_id" column_invisible="1"/>
                             <field name="accion_existente" invisible="not linea_existente_id"/>
+                            <field name="origen" optional="hide"/>
                         </list>
                     </field>
                     <field name="notas_calculo" invisible="not notas_calculo"/>
@@ -205,6 +218,11 @@
                             invisible="paso == 'p1'"/>
                     <button name="action_siguiente" type="object" string="Siguiente"
                             class="btn-primary" invisible="paso == 'resumen'"/>
+                    <button name="action_recalcular_disponibilidad" type="object"
+                            string="Recalcular disponibilidad" invisible="paso != 'resumen'"/>
+                    <button name="action_volver_a_calcular" type="object"
+                            string="Rehacer la propuesta" invisible="paso != 'resumen'"
+                            confirm="Se perderán los cambios hechos en el resumen. ¿Seguir?"/>
                     <button string="Cerrar" special="cancel"/>
                 </footer>
             </form>
