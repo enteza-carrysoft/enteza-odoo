@@ -70,6 +70,28 @@ License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html). -->
             <xpath expr="//field[@name='amount_total']" position="after">
                 <field name="invoice_status" optional="show"/>
             </xpath>
+            <!-- 19.0.1.22.0: fecha del evento como columna de la lista de alquiler. -->
+            <xpath expr="//field[@name='date_order']" position="after">
+                <field name="event_date" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 19.0.1.22.0: filtro de fecha y agrupación por «Fecha Evento». Se hereda del buscador
+         original de alquiler, así que también llega a su variante primary sin panel lateral
+         (`sale_renting.rental_order_view_search_without_searchpanel`). -->
+    <record id="rental_order_view_search_event_date" model="ir.ui.view">
+        <field name="name">rental.order.search.event.date</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale_renting.rental_order_view_search"/>
+        <field name="arch" type="xml">
+            <filter name="filter_return" position="after">
+                <filter string="Fecha Evento" name="filter_event_date" date="event_date"/>
+            </filter>
+            <filter name="customer" position="after">
+                <filter string="Fecha Evento" name="groupby_event_date"
+                        context="{'group_by': 'event_date:month'}"/>
+            </filter>
         </field>
     </record>
 </odoo>

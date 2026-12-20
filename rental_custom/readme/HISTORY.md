@@ -1,3 +1,9 @@
+## 19.0.1.22.0 (2026-12-20)
+
+- Pedidos de alquiler: nueva columna «Fecha Evento» en la lista (opcional, visible por
+  defecto), filtro de fecha «Fecha Evento» en el buscador y agrupación por mes del evento.
+  Solo vistas; sin cambios de datos.
+
 ## 19.0.1.21.0 (2026-10-22)
 
 - Envases (spec 007): desaparece la ventana de aviso al elegir el artículo o cambiar la
