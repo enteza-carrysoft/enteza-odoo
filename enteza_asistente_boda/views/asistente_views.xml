@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Asistente de boda (spec 008): un solo formulario en diálogo, una pregunta por pantalla
+        (progressive disclosure). Sin JavaScript propio: cada paso es un grupo visible solo en
+        su paso, y los botones del pie llaman a métodos del servidor.
+    -->
+    <record id="enteza_boda_asistente_view_form" model="ir.ui.view">
+        <field name="name">enteza.boda.asistente.form</field>
+        <field name="model">enteza.boda.asistente</field>
+        <field name="arch" type="xml">
+            <form string="Asistente de boda">
+                <header>
+                    <field name="paso" widget="statusbar" readonly="1"
+                           statusbar_visible="p1,p2,p3,p5_mesas,p9,resumen"/>
+                </header>
+                <field name="company_id" invisible="1"/>
+                <field name="silla_anterior_id" invisible="1"/>
+                <field name="mantel_base_id" invisible="1"/>
+                <field name="cojin_dominio_ids" invisible="1"/>
+                <field name="mantel_coctel_dominio_ids" invisible="1"/>
+                <field name="mantel_coctel_orden_ids" invisible="1"/>
+                <field name="mantel_velador_dominio_ids" invisible="1"/>
+                <field name="mantel_velador_orden_ids" invisible="1"/>
+                <field name="servilleta_dominio_ids" invisible="1"/>
+                <field name="servilleta_orden_ids" invisible="1"/>
+                <field name="num_lineas_plaza" invisible="1"/>
+
+                <!-- P1 -->
+                <group invisible="paso != 'p1'">
+                    <group string="¿Cuántas plazas tiene la boda?">
+                        <field name="plazas"/>
+                        <field name="fecha_boda"/>
+                        <field name="fecha_inicio"/>
+                        <field name="fecha_fin"/>
+                        <field name="warehouse_id" options="{'no_create': True, 'no_open': True}"
+                               domain="[('company_id', '=', company_id)]"/>
+                    </group>
+                    <group string="Punto de partida">
+                        <field name="origen" widget="radio"/>
+                        <field name="anterior_id" invisible="origen != 'anterior'"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                </group>
+
+                <!-- P2 -->
+                <group invisible="paso != 'p2'" string="¿Cómo se cobra?">
+                    <div class="alert alert-danger" role="alert" colspan="2"
+                         invisible="num_lineas_plaza &lt;= 1">
+                        El pedido tiene varias líneas de precio por plaza: deja una sola antes de
+                        añadir el material.
+                    </div>
+                    <field name="cobro" widget="radio"/>
+                    <field name="precio_plaza" invisible="cobro != 'plaza'"/>
+                </group>
+
+                <!-- P3 -->
+                <group invisible="paso != 'p3'" string="¿Qué momentos tiene la boda?">
+                    <field name="con_coctel"/>
+                    <field name="con_banquete"/>
+                    <field name="con_barra"/>
+                    <field name="con_cafe"/>
+                    <field name="con_sala"/>
+                </group>
+
+                <!-- P4 -->
+                <group invisible="paso != 'p4'" string="Cóctel">
+                    <field name="mesa_coctel_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('uso', '=', 'coctel'), ('company_id', 'in', [False, company_id])]"
+                           placeholder="Ninguna"/>
+                    <field name="mantel_coctel_id" invisible="not mesa_coctel_id"
+                           options="{'no_create': True, 'no_open': True}"
+                           domain="[('id', 'in', mantel_coctel_dominio_ids)]"
+                           context="{'enteza_boda_orden_ids': mantel_coctel_orden_ids}"/>
+                    <field name="con_veladores"/>
+                    <field name="mantel_velador_id" invisible="not con_veladores"
+                           options="{'no_create': True, 'no_open': True}"
+                           domain="[('id', 'in', mantel_velador_dominio_ids)]"
+                           context="{'enteza_boda_orden_ids': mantel_velador_orden_ids}"/>
+                    <field name="con_ceniceros"/>
+                </group>
+
+                <!-- P5.1 -->
+                <div invisible="paso != 'p5_mesas'">
+                    <h4>Mesas del banquete</h4>
+                    <p class="text-muted">Una fila por cada tipo de mesa. Las plazas de las filas
+                        tienen que sumar las de la boda.</p>
+                    <field name="mesa_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="company_id" column_invisible="1"/>
+                            <field name="formato_id" options="{'no_create': True, 'no_open': True}"
+                                   domain="[('uso', '=', 'banquete'), ('company_id', 'in', [False, company_id])]"/>
+                            <field name="comensales"/>
+                            <field name="plazas"/>
+                            <field name="numero"/>
+                            <field name="presidencial"/>
+                        </list>
+                    </field>
+                </div>
+
+                <!-- P5.2 y P5.3 -->
+                <group invisible="paso != 'p5_silla'" string="Silla">
+                    <field name="silla_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('company_id', 'in', [False, company_id])]"/>
+                </group>
+                <group invisible="paso != 'p5_cojin'" string="Cojín">
+                    <field name="cojin_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('id', 'in', cojin_dominio_ids)]" invisible="sin_cojin"/>
+                    <field name="sin_cojin"/>
+                </group>
+
+                <!-- P5.4 -->
+                <div invisible="paso != 'p5_mantel'">
+                    <h4>Mantel y muletón de cada fila</h4>
+                    <group>
+                        <field name="color_filtro" placeholder="Por ejemplo: beige, gris…"/>
+                    </group>
+                    <field name="mesa_ids">
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="formato_id" readonly="1"/>
+                            <field name="numero" readonly="1"/>
+                            <field name="sin_mantel" column_invisible="1"/>
+                            <field name="mantel_dominio_ids" column_invisible="1"/>
+                            <field name="mantel_orden_ids" column_invisible="1"/>
+                            <field name="muleton_dominio_ids" column_invisible="1"/>
+                            <field name="mantel_id" readonly="sin_mantel"
+                                   options="{'no_create': True, 'no_open': True}"
+                                   domain="[('id', 'in', mantel_dominio_ids)]"
+                                   context="{'enteza_boda_orden_ids': mantel_orden_ids}"/>
+                            <field name="muleton_id" readonly="sin_mantel"
+                                   options="{'no_create': True, 'no_open': True}"
+                                   domain="[('id', 'in', muleton_dominio_ids)]"/>
+                        </list>
+                    </field>
+                    <group>
+                        <field name="servilleta_id" options="{'no_create': True, 'no_open': True}"
+                               domain="[('id', 'in', servilleta_dominio_ids)]"
+                               context="{'enteza_boda_orden_ids': servilleta_orden_ids}"/>
+                    </group>
+                </div>
+
+                <!-- P5.5 a P5.8 -->
+                <group invisible="paso != 'p5_menu'" string="Menú">
+                    <field name="platos" widget="radio" options="{'horizontal': true}"/>
+                    <field name="con_cuchara"/>
+                    <field name="con_pescado"/>
+                    <field name="con_postre"/>
+                    <field name="con_pan"/>
+                </group>
+                <group invisible="paso != 'p5_vajilla'" string="Vajilla">
+                    <field name="vajilla_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('tipo', '=', 'vajilla'), ('company_id', 'in', [False, company_id])]"/>
+                </group>
+                <group invisible="paso != 'p5_cuberteria'" string="Cubertería">
+                    <field name="cuberteria_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('tipo', '=', 'cuberteria'), ('company_id', 'in', [False, company_id])]"/>
+                </group>
+                <group invisible="paso != 'p5_cristaleria'" string="Cristalería">
+                    <field name="cristaleria_id" options="{'no_create': True, 'no_open': True}"
+                           domain="[('tipo', '=', 'cristaleria'), ('company_id', 'in', [False, company_id])]"/>
+                    <field name="copa_agua"/>
+                    <field name="copa_tinto"/>
+                    <field name="copa_blanco"/>
+                    <field name="copa_cava"/>
+                </group>
+
+                <!-- P6 a P9 -->
+                <group invisible="paso != 'p6'" string="Barra libre">
+                    <field name="duracion_barra" widget="radio" options="{'horizontal': true}"/>
+                </group>
+                <group invisible="paso != 'p7'" string="Café">
+                    <field name="con_te"/>
+                </group>
+                <group invisible="paso != 'p8'" string="Servicio de sala">
+                    <field name="camareros"/>
+                </group>
+                <group invisible="paso != 'p9'" string="Margen de reposición">
+                    <field name="margen" widget="radio" options="{'horizontal': true}"/>
+                </group>
+
+                <!-- Resumen -->
+                <div invisible="paso != 'resumen'">
+                    <field name="linea_ids">
+                        <list editable="bottom" decoration-danger="estado == 'falta'"
+                              decoration-muted="sin_control">
+                            <field name="momento"/>
+                            <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="product_uom_qty"/>
+                            <field name="envases"/>
+                            <field name="disponible"/>
+                            <field name="prestable"/>
+                            <field name="falta"/>
+                            <field name="estado" column_invisible="1"/>
+                            <field name="sin_control" column_invisible="1"/>
+                            <field name="linea_existente_id" column_invisible="1"/>
+                            <field name="accion_existente" invisible="not linea_existente_id"/>
+                        </list>
+                    </field>
+                    <field name="notas_calculo" invisible="not notas_calculo"/>
+                </div>
+
+                <footer>
+                    <button name="action_atras" type="object" string="Atrás"
+                            invisible="paso == 'p1'"/>
+                    <button name="action_siguiente" type="object" string="Siguiente"
+                            class="btn-primary" invisible="paso == 'resumen'"/>
+                    <button string="Cerrar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

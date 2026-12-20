@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Limpieza diaria: asistentes de más de 90 días cuyo pedido ya no está en borrador ni enviado. -->
+    <record id="cron_limpiar_asistentes" model="ir.cron">
+        <field name="name">Asistente de boda: limpiar asistentes antiguos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_limpiar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

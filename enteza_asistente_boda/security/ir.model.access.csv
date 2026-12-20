@@ -19,3 +19,7 @@ access_formato_muleton_user,muleton formato comercial,model_enteza_boda_formato_
 access_formato_muleton_manager,muleton formato responsable,model_enteza_boda_formato_muleton,sales_team.group_sale_manager,1,1,1,1
 access_silla_cojin_user,cojin silla comercial,model_enteza_boda_silla_cojin,sales_team.group_sale_salesman,1,0,0,0
 access_silla_cojin_manager,cojin silla responsable,model_enteza_boda_silla_cojin,sales_team.group_sale_manager,1,1,1,1
+access_asistente_user,asistente comercial,model_enteza_boda_asistente,sales_team.group_sale_salesman,1,1,1,1
+access_asistente_mesa_user,fila mesas comercial,model_enteza_boda_asistente_mesa,sales_team.group_sale_salesman,1,1,1,1
+access_asistente_linea_user,linea propuesta comercial,model_enteza_boda_asistente_linea,sales_team.group_sale_salesman,1,1,1,1
+access_asistente_anterior_user,boda anterior comercial,model_enteza_boda_asistente_anterior,sales_team.group_sale_salesman,1,1,1,1

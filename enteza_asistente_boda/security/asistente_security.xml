@@ -31,4 +31,79 @@
         <field name="model_id" ref="model_enteza_boda_ajustes"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+
+    <!--
+        El asistente y sus filas (spec 008, AC24 y AC24c). Una regla global por compañía (la del
+        pedido) y, por grupos, las mismas que «Personal Order Lines» y «All Orders Lines» de
+        sale.order.line: el comercial solo trabaja con los asistentes de sus pedidos o de los que
+        no tienen comercial. Las reglas de grupo se suman entre sí (OR).
+    -->
+    <record id="rule_asistente_compania" model="ir.rule">
+        <field name="name">Asistente de boda: pedidos de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_asistente"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_asistente_personal" model="ir.rule">
+        <field name="name">Asistente de boda: mis pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="domain_force">['|', ('order_id.user_id', '=', user.id), ('order_id.user_id', '=', False)]</field>
+    </record>
+    <record id="rule_asistente_todos" model="ir.rule">
+        <field name="name">Asistente de boda: todos los pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_asistente_mesa_compania" model="ir.rule">
+        <field name="name">Asistente de boda: filas de mesas de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_mesa"/>
+        <field name="domain_force">[('asistente_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_asistente_mesa_personal" model="ir.rule">
+        <field name="name">Asistente de boda: filas de mesas de mis pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_mesa"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="domain_force">['|', ('asistente_id.order_id.user_id', '=', user.id), ('asistente_id.order_id.user_id', '=', False)]</field>
+    </record>
+    <record id="rule_asistente_mesa_todos" model="ir.rule">
+        <field name="name">Asistente de boda: filas de mesas de todos los pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_mesa"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_asistente_linea_compania" model="ir.rule">
+        <field name="name">Asistente de boda: líneas de la propuesta de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_linea"/>
+        <field name="domain_force">[('asistente_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_asistente_linea_personal" model="ir.rule">
+        <field name="name">Asistente de boda: líneas de la propuesta de mis pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_linea"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="domain_force">['|', ('asistente_id.order_id.user_id', '=', user.id), ('asistente_id.order_id.user_id', '=', False)]</field>
+    </record>
+    <record id="rule_asistente_linea_todos" model="ir.rule">
+        <field name="name">Asistente de boda: líneas de la propuesta de todos los pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_linea"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_asistente_anterior_compania" model="ir.rule">
+        <field name="name">Asistente de boda: bodas anteriores de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_anterior"/>
+        <field name="domain_force">[('asistente_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_asistente_anterior_personal" model="ir.rule">
+        <field name="name">Asistente de boda: bodas anteriores de mis pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_anterior"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="domain_force">['|', ('asistente_id.order_id.user_id', '=', user.id), ('asistente_id.order_id.user_id', '=', False)]</field>
+    </record>
+    <record id="rule_asistente_anterior_todos" model="ir.rule">
+        <field name="name">Asistente de boda: bodas anteriores de todos los pedidos</field>
+        <field name="model_id" ref="model_enteza_boda_asistente_anterior"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
 </odoo>
