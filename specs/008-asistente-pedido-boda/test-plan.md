@@ -4,12 +4,58 @@ Cada criterio de aceptación de `spec.md` tiene aquí su prueba. Hay tres nivele
 
 | Nivel | Dónde | Quién | Estado posible |
 |---|---|---|---|
-| **A** Automática | `enteza_asistente_boda/tests/` (`TransactionCase`, `tagged('post_install', '-at_install')`) | El agente la escribe | Siempre «**escrita, no ejecutada**»: este hosting no permite `--test-enable` |
+| **A** Automática | `enteza_asistente_boda/tests/` (`TransactionCase`, `tagged('post_install', '-at_install')`) | El agente la escribe | Pasa / no pasa, **ejecutada en la copia de pruebas** (`-i enteza_asistente_boda --test-enable --test-tags /enteza_asistente_boda`) |
 | **E** Estática | `validar_modulo.py`, `validar_vistas.py`, `py_compile`, revisión de código | El agente | Pasa / no pasa |
-| **P** En pantalla | `enteza` (producción), presupuesto **en borrador** de prueba, con confirmación previa del usuario | El usuario o un comercial, guiado | Pasa / no pasa, con captura o id del pedido |
+| **P** En pantalla | **Copia de pruebas** (`enteza_pruebas`), presupuesto **en borrador** de prueba, con confirmación previa del usuario | El usuario o un comercial, guiado | Pasa / no pasa, con captura o id del pedido |
+
+Decisión del 20-12-2026 (registro #4): D6 y D7 se hacen en la copia de pruebas, no en producción.
+Donde este documento dice «`enteza`», «producción» o «no ejecutada» para los niveles A y P, léase la
+copia. Producción llega solo al final, con todo en verde y con confirmación aparte.
 
 Ninguna prueba P se lanza sin que el usuario lo autorice en ese momento. Los presupuestos de prueba
 se crean en borrador, no se confirman y se borran al terminar.
+
+## Resumen por criterio
+
+Índice de la sección «Criterios, prueba a prueba», que es donde está qué comprueba cada prueba.
+Las pruebas en pantalla (P-xx) se hacen en la copia de pruebas.
+
+| AC | Scenario | Layer (static/server/rpc/ui/tests/manual) | Status |
+|----|----------|--------------------------------------------|--------|
+| AC1 | `test_flujo.test_boton_visible_solo_borrador_alquiler`; `test_anadir.test_anadir_rechaza_pedido_confirmado` · en pantalla en la copia: P-01 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC2 | `test_flujo.test_plazas_obligatorias`; `test_flujo.test_plazas_iniciales`; `test_anadir.test_guarda_place_number`; `test_flujo.test_plazas_iniciales_suma_varias`; `test_flujo.test_p1_valida_fechas_y_almacen` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC2b | `test_flujo.test_reabrir_relee_p1_del_pedido`; `test_anadir.test_cabecera_solo_lo_cambiado` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC3 | `test_flujo.test_pasos_activos_segun_momentos` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC4 | `test_flujo.test_cojin_solo_compatibles`; `test_flujo.test_sin_cojin_se_respeta` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC5 | `test_medidas.*`; `test_flujo.test_manteles_por_medida_y_color`; `test_flujo.test_manteles_ordenados_por_uso`; `test_flujo.test_que_es_mantel_y_servilleta`; `test_flujo.test_color_palabra_completa` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC6 | `test_flujo.test_opciones_solo_material_de_alquiler`; `test_calculo.test_regla_con_articulo_archivado` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC7 | `test_flujo.test_cambiar_silla_borra_cojin`; `test_flujo.test_atras_conserva_respuestas`; `test_flujo.test_dependencias_lista_cerrada` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC8 | `test_calculo.test_bases`; `test_calculo.test_margen_solo_en_reglas_marcadas`; `test_calculo.test_orden_duracion_margen_suma_redondeo`; `test_calculo.test_pieza_reserva_y_omitida` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC8b | `test_calculo.test_mesas_mixtas_presidencial_y_extras`; `test_calculo.test_coctel` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC9 | `test_calculo.test_redondeo_envase`; `test_calculo.test_redondeo_sin_ruido_float` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC10 | `test_calculo.test_ejemplo_200_plazas` (detalle en «Caso de referencia AC10») | tests | pending |
+| AC11 | `test_calculo.test_partir_de_boda_anterior`; `test_calculo.test_boda_anterior_excluye_faltas`; `test_calculo.test_boda_anterior_misma_compania_y_10`; `test_calculo.test_boda_anterior_sin_margen_y_omitidos`; `test_calculo.test_boda_anterior_plazas_y_momentos`; `test_seguridad.test_historico_de_otro_comercial` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC12 | `test_calculo.test_configuracion_manda` · estática: Revisión (detalle en «Criterios, prueba a prueba») | tests + static | pending |
+| AC13 | `test_calculo.test_resumen_agrupa_y_consulta`; `test_calculo.test_disponibilidad_real`; `test_calculo.test_disponibilidad_suma_momentos_y_sin_control` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC14 | `test_calculo.test_falta_no_bloquea` · en pantalla en la copia: P-04 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC15 | `test_calculo.test_editar_resumen`; `test_calculo.test_resumen_anadir_linea_y_naranja` · en pantalla en la copia: P-04 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC16 | `test_anadir.test_secciones_y_lineas_de_alquiler`; `test_anadir.test_todo_o_nada`; `test_anadir.test_mismo_articulo_dos_secciones` · en pantalla en la copia: P-02 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC17 | `test_anadir.test_cobro_por_plaza`; `test_anadir.test_cobro_por_plaza_actualiza_linea_existente`; `test_anadir.test_precio_sugerido`; `test_anadir.test_varias_lineas_plaza_para`; `test_anadir.test_descuento_en_manuales_sumadas`; `test_anadir.test_precio_de_la_empresa_cliente`; `test_anadir.test_otra_moneda_no_cobra_por_plaza`; `test_cobro_plaza.test_marca_solo_en_lineas_permitidas`; `test_cobro_plaza.test_3542_queda_como_precio_manual`; `test_cobro_plaza.test_comprobacion_revierte` · en pantalla en la copia: P-03b (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC17b | `test_cobro_plaza.test_dias_facturables_ida_y_vuelta`; `test_cobro_plaza.test_cambiar_fecha_devolucion`; `test_cobro_plaza.test_actualizar_precios_alquiler_y_tarifa`; `test_cobro_plaza.test_cambiar_cantidades` · en pantalla en la copia: P-03, bloqueante (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC18 | `test_multicompania.test_precio_plaza_por_compania`; `test_anadir.test_comercial_no_cambia_precio_acordado`; `test_anadir.test_comercial_ve_precio_en_asistente` · estática: Revisión de vista (detalle en «Criterios, prueba a prueba») | tests + static | pending |
+| AC19 | `test_cobro_plaza.test_control_sin_marca_recalcula`; `test_anadir.test_cobro_por_articulo_no_toca_precios`; `test_anadir.test_por_articulo_avisa_linea_plaza`; `test_anadir.test_cambio_plaza_a_articulo` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC20 | `test_anadir.test_no_duplica_linea_manual`; `test_anadir.test_aviso_lineas_propias_modificadas`; `test_anadir.test_manual_en_dos_momentos`; `test_anadir.test_repetir_sustituye_lo_propio` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC21 | `test_anadir.test_chatter_y_reapertura` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC22 | `test_seguridad.test_comercial_lee_responsable_escribe` · en pantalla en la copia: P-05 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC23 | `test_semilla.test_hook_idempotente`; `test_semilla.test_hook_no_escribe_fuera`; `test_semilla.test_hook_tolera_codigos_ausentes` · en la copia: instalación D6 y configuración sembrada en las dos compañías (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
+| AC24 | `test_multicompania.test_usuario_b_sin_sudo` · estática: E-03 (detalle en «Criterios, prueba a prueba») | tests + static | pending |
+| AC24b | `test_multicompania.test_dos_companias_activas` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC24c | `test_seguridad.test_asistente_solo_pedidos_propios` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC25 | `test_perfil.test_tipo_archivado_no_se_hereda`; `test_perfil.test_resolucion_tres_niveles`; `test_perfil.test_constraints_niveles`; `test_perfil.test_asignacion_por_compania` · estática: Revisión de vista (detalle en «Criterios, prueba a prueba») | tests + static | pending |
+| AC26 | `test_perfil.test_cobro_del_perfil_manda`; `test_perfil.test_servilleta_del_perfil_manda`; `test_perfil.test_sin_cojin_y_sin_mantel`; `test_perfil.test_identidad_y_reinclusion`; `test_perfil.test_reglas_modificar_excluir_anadir`; `test_perfil.test_elecciones_por_defecto` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC27 | `test_perfil.test_reabrir_conserva_perfil`; `test_perfil.test_regla_de_otra_compania_se_omite`; `test_perfil.test_traza_sobrevive`; `test_perfil.test_eleccion_invalida_se_omite`; `test_perfil.test_cambiar_perfil_avisa`; `test_perfil.test_boda_anterior_ignora_perfil`; `test_perfil.test_chatter_dice_perfil` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC28 | `test_perfil.test_ejemplo_200_plazas_con_perfil` (detalle en «Criterios, prueba a prueba») | tests | pending |
+| AC29 | `test_perfil.test_comercial_no_edita_tipo_ni_comun`; `test_perfil.test_regla_general_referenciada_no_se_borra`; `test_perfil.test_comercial_edita_no_borra`; `test_perfil.test_trazabilidad`; `test_perfil.test_perfil_archivado`; `test_semilla.test_hook_no_crea_perfiles` · en pantalla en la copia: P-09 (detalle en «Criterios, prueba a prueba») | tests + manual | pending |
 
 ## Datos de prueba de las pruebas automáticas
 
@@ -306,42 +352,6 @@ final.
 
 ## Registro de resultados
 
-El agente de QA rellena esta tabla. Mientras no haya un servidor donde ejecutar las pruebas, el
-nivel A se registra como «escrita, no ejecutada».
-
-| AC | A | E | P | Notas |
-|---|---|---|---|---|
-| AC1 | | | | |
-| AC2 | | | | |
-| AC2b | | | | |
-| AC3 | | | | |
-| AC4 | | | | |
-| AC5 | | | | |
-| AC6 | | | | |
-| AC7 | | | | |
-| AC8 | | | | |
-| AC8b | | | | |
-| AC9 | | | | |
-| AC10 | | | | |
-| AC11 | | | | |
-| AC12 | | | | |
-| AC13 | | | | |
-| AC14 | | | | |
-| AC15 | | | | |
-| AC16 | | | | |
-| AC17 | | | | |
-| AC17b | | | | Bloqueante: P-03 en pantalla. P-03b se anota en AC17 |
-| AC18 | | | | |
-| AC19 | | | | |
-| AC20 | | | | |
-| AC21 | | | | |
-| AC22 | | | | |
-| AC23 | | | | |
-| AC24 | | | | |
-| AC24b | | | | |
-| AC24c | | | | |
-| AC25 | | | | |
-| AC26 | | | | |
-| AC27 | | | | |
-| AC28 | | | | |
-| AC29 | | | | |
+El agente de QA anota el resultado de cada criterio en la columna «Status» de «Resumen por criterio»
+(`pending`, `pass` o `fail`), con el log de la copia de pruebas o el id del pedido de la prueba en
+pantalla. AC17b es bloqueante: P-03 en pantalla. P-03b se anota en AC17.

@@ -1,0 +1,21 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_formato_mesa_user,formato mesa comercial,model_enteza_boda_formato_mesa,sales_team.group_sale_salesman,1,0,0,0
+access_formato_mesa_manager,formato mesa responsable,model_enteza_boda_formato_mesa,sales_team.group_sale_manager,1,1,1,1
+access_formato_medida_user,medida formato comercial,model_enteza_boda_formato_medida,sales_team.group_sale_salesman,1,0,0,0
+access_formato_medida_manager,medida formato responsable,model_enteza_boda_formato_medida,sales_team.group_sale_manager,1,1,1,1
+access_formato_extra_user,extra formato comercial,model_enteza_boda_formato_extra,sales_team.group_sale_salesman,1,0,0,0
+access_formato_extra_manager,extra formato responsable,model_enteza_boda_formato_extra,sales_team.group_sale_manager,1,1,1,1
+access_silla_user,silla comercial,model_enteza_boda_silla,sales_team.group_sale_salesman,1,0,0,0
+access_silla_manager,silla responsable,model_enteza_boda_silla,sales_team.group_sale_manager,1,1,1,1
+access_coleccion_user,coleccion comercial,model_enteza_boda_coleccion,sales_team.group_sale_salesman,1,0,0,0
+access_coleccion_manager,coleccion responsable,model_enteza_boda_coleccion,sales_team.group_sale_manager,1,1,1,1
+access_coleccion_pieza_user,pieza coleccion comercial,model_enteza_boda_coleccion_pieza,sales_team.group_sale_salesman,1,0,0,0
+access_coleccion_pieza_manager,pieza coleccion responsable,model_enteza_boda_coleccion_pieza,sales_team.group_sale_manager,1,1,1,1
+access_regla_user,regla comercial,model_enteza_boda_regla,sales_team.group_sale_salesman,1,0,0,0
+access_regla_manager,regla responsable,model_enteza_boda_regla,sales_team.group_sale_manager,1,1,1,1
+access_ajustes_user,ajustes comercial,model_enteza_boda_ajustes,sales_team.group_sale_salesman,1,0,0,0
+access_ajustes_manager,ajustes responsable,model_enteza_boda_ajustes,sales_team.group_sale_manager,1,1,1,1
+access_formato_muleton_user,muleton formato comercial,model_enteza_boda_formato_muleton,sales_team.group_sale_salesman,1,0,0,0
+access_formato_muleton_manager,muleton formato responsable,model_enteza_boda_formato_muleton,sales_team.group_sale_manager,1,1,1,1
+access_silla_cojin_user,cojin silla comercial,model_enteza_boda_silla_cojin,sales_team.group_sale_salesman,1,0,0,0
+access_silla_cojin_manager,cojin silla responsable,model_enteza_boda_silla_cojin,sales_team.group_sale_manager,1,1,1,1

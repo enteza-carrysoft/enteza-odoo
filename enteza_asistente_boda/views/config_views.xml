@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Configuración del asistente de boda (spec 008, AC22). Solo para el responsable. -->
+
+    <!-- Formatos de mesa -->
+    <record id="enteza_boda_formato_mesa_view_list" model="ir.ui.view">
+        <field name="name">enteza.boda.formato.mesa.list</field>
+        <field name="model">enteza.boda.formato.mesa</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="uso"/>
+                <field name="product_id"/>
+                <field name="comensales"/>
+                <field name="sin_mantel"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="enteza_boda_formato_mesa_view_form" model="ir.ui.view">
+        <field name="name">enteza.boda.formato.mesa.form</field>
+        <field name="model">enteza.boda.formato.mesa</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="uso"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="comensales"/>
+                        </group>
+                        <group>
+                            <field name="sin_mantel"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Medidas de mantel" name="medidas" invisible="sin_mantel">
+                            <field name="medida_ids">
+                                <list editable="bottom">
+                                    <field name="medida"/>
+                                    <field name="factor"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Muletones" name="muletones" invisible="sin_mantel">
+                            <field name="muleton_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="product_id" options="{'no_create': True}"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Piezas por mesa" name="extras">
+                            <field name="extra_ids">
+                                <list editable="bottom">
+                                    <field name="product_id" options="{'no_create': True}"/>
+                                    <field name="por_mesa"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="enteza_boda_formato_mesa_view_search" model="ir.ui.view">
+        <field name="name">enteza.boda.formato.mesa.search</field>
+        <field name="model">enteza.boda.formato.mesa</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="product_id"/>
+                <filter name="banquete" string="Banquete" domain="[('uso', '=', 'banquete')]"/>
+                <filter name="coctel" string="Cóctel" domain="[('uso', '=', 'coctel')]"/>
+                <filter name="velador" string="Velador" domain="[('uso', '=', 'velador')]"/>
+                <separator/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_enteza_boda_formato_mesa" model="ir.actions.act_window">
+        <field name="name">Formatos de mesa</field>
+        <field name="res_model">enteza.boda.formato.mesa</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Sillas y cojines -->
+    <record id="enteza_boda_silla_view_list" model="ir.ui.view">
+        <field name="name">enteza.boda.silla.list</field>
+        <field name="model">enteza.boda.silla</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="product_id"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="enteza_boda_silla_view_form" model="ir.ui.view">
+        <field name="name">enteza.boda.silla.form</field>
+        <field name="model">enteza.boda.silla</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivada" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="product_id" options="{'no_create': True}"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <separator string="Cojines (arrastra para ordenar: el primero es el propuesto)"/>
+                    <field name="cojin_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="enteza_boda_silla_view_search" model="ir.ui.view">
+        <field name="name">enteza.boda.silla.search</field>
+        <field name="model">enteza.boda.silla</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="cojin_ids" string="Cojín" filter_domain="[('cojin_ids.product_id', 'ilike', self)]"/>
+                <filter name="archivados" string="Archivadas" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_enteza_boda_silla" model="ir.actions.act_window">
+        <field name="name">Sillas y cojines</field>
+        <field name="res_model">enteza.boda.silla</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Colecciones -->
+    <record id="enteza_boda_coleccion_view_list" model="ir.ui.view">
+        <field name="name">enteza.boda.coleccion.list</field>
+        <field name="model">enteza.boda.coleccion</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="tipo"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="enteza_boda_coleccion_view_form" model="ir.ui.view">
+        <field name="name">enteza.boda.coleccion.form</field>
+        <field name="model">enteza.boda.coleccion</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivada" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="tipo"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <field name="pieza_ids">
+                        <list editable="bottom">
+                            <field name="pieza"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="enteza_boda_coleccion_view_search" model="ir.ui.view">
+        <field name="name">enteza.boda.coleccion.search</field>
+        <field name="model">enteza.boda.coleccion</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="vajilla" string="Vajilla" domain="[('tipo', '=', 'vajilla')]"/>
+                <filter name="cuberteria" string="Cubertería" domain="[('tipo', '=', 'cuberteria')]"/>
+                <filter name="cristaleria" string="Cristalería" domain="[('tipo', '=', 'cristaleria')]"/>
+                <separator/>
+                <filter name="archivados" string="Archivadas" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_enteza_boda_coleccion" model="ir.actions.act_window">
+        <field name="name">Colecciones</field>
+        <field name="res_model">enteza.boda.coleccion</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Reglas -->
+    <record id="enteza_boda_regla_view_list" model="ir.ui.view">
+        <field name="name">enteza.boda.regla.list</field>
+        <field name="model">enteza.boda.regla</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="momento"/>
+                <field name="condicion"/>
+                <field name="destino"/>
+                <field name="product_id" options="{'no_create': True}"
+                       readonly="destino != 'producto'" required="destino == 'producto'"/>
+                <field name="pieza" readonly="destino != 'pieza'" required="destino == 'pieza'"/>
+                <field name="base"/>
+                <field name="factor"/>
+                <field name="aplica_margen"/>
+                <field name="factor_duracion"/>
+                <field name="producto_reserva_id" options="{'no_create': True}"
+                       readonly="destino != 'pieza'" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="enteza_boda_regla_view_search" model="ir.ui.view">
+        <field name="name">enteza.boda.regla.search</field>
+        <field name="model">enteza.boda.regla</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="pieza"/>
+                <filter name="archivados" string="Archivadas" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="por_momento" string="Momento" context="{'group_by': 'momento'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_enteza_boda_regla" model="ir.actions.act_window">
+        <field name="name">Reglas</field>
+        <field name="res_model">enteza.boda.regla</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_por_momento': 1}</field>
+    </record>
+
+    <!-- Ajustes por compañía -->
+    <record id="enteza_boda_ajustes_view_list" model="ir.ui.view">
+        <field name="name">enteza.boda.ajustes.list</field>
+        <field name="model">enteza.boda.ajustes</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="company_id"/>
+                <field name="margen_defecto"/>
+                <field name="plazas_por_camarero"/>
+                <field name="producto_plaza_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="enteza_boda_ajustes_view_form" model="ir.ui.view">
+        <field name="name">enteza.boda.ajustes.form</field>
+        <field name="model">enteza.boda.ajustes</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group string="General">
+                            <field name="company_id" options="{'no_create': True}"/>
+                            <field name="producto_plaza_id" options="{'no_create': True}"/>
+                            <field name="margen_defecto"/>
+                            <field name="plazas_por_camarero"/>
+                        </group>
+                        <group string="Servilletas">
+                            <field name="servilleta_defecto_id" options="{'no_create': True}"/>
+                            <field name="servilleta_coctel_id" options="{'no_create': True}"/>
+                            <field name="servilleta_coctel_factor"/>
+                        </group>
+                        <group string="Barra libre">
+                            <field name="duracion_corta"/>
+                            <field name="duracion_larga"/>
+                        </group>
+                    </group>
+                    <group string="Colores">
+                        <field name="colores" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_enteza_boda_ajustes" model="ir.actions.act_window">
+        <field name="name">Ajustes del asistente</field>
+        <field name="res_model">enteza.boda.ajustes</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

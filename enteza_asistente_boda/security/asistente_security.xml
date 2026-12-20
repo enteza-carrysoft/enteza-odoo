@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Reglas multicompañía de la configuración (spec 008, AC22 y AC24). Sin grupos: en la 19
+        `global` es un campo calculado (`not groups`), así que no se escribe.
+        Vacío en company_id = vale para las dos compañías (el catálogo es común).
+        Las tablas hijas (medidas, extras, piezas) no tienen compañía: se ven a través de su padre.
+    -->
+    <record id="rule_formato_mesa_compania" model="ir.rule">
+        <field name="name">Asistente de boda: formatos de mesa de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_formato_mesa"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_silla_compania" model="ir.rule">
+        <field name="name">Asistente de boda: sillas de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_silla"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_coleccion_compania" model="ir.rule">
+        <field name="name">Asistente de boda: colecciones de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_coleccion"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_regla_compania" model="ir.rule">
+        <field name="name">Asistente de boda: reglas de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_regla"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_ajustes_compania" model="ir.rule">
+        <field name="name">Asistente de boda: ajustes de mis compañías</field>
+        <field name="model_id" ref="model_enteza_boda_ajustes"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

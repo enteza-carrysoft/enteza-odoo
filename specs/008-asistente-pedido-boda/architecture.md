@@ -4,7 +4,8 @@ Diseño y plan de desarrollo del módulo `enteza_asistente_boda` para la spec 00
 Revisión 2.4 (18-12-2026), alineada con la **revisión 4.1 de la spec** (aprobada el 18-12-2026).
 Pendiente de la aprobación de esta arquitectura.
 
-> **Al final hay cinco secciones de cambios: revisión 3, 3.1, 4, 4.1 y 5 (arquitectura 2.4).**
+> **Al final hay seis secciones de cambios: revisión 3, 3.1, 4, 4.1, 5 (arquitectura 2.4) y 6
+> (D6 y D7 en la copia de pruebas).**
 > Mandan sobre el cuerpo de este documento y sobre `guia-implementacion.md`. Entre ellas, manda la
 > más reciente.
 
@@ -773,3 +774,53 @@ cantidades y pulsar los dos «Actualizar precios».
 **Plan.** D4 suma el campo, las tres sobrescrituras, `_comprobar_cobro_plaza` y
 `test_cobro_plaza.py`. La lista de ficheros de la guía añade `tests/test_cobro_plaza.py`.
 `models/product.py` deja de ser opcional.
+
+### Cambios 6 (20-12-2026): D6 y D7 en la copia de pruebas
+
+Decisión del usuario al aprobar la arquitectura (registro #4). Manda sobre la tabla «Plan de
+desarrollo» y sobre «Prueba en producción».
+
+- Ya existe una copia de producción en otro servidor (base `enteza_pruebas`, neutralizada, sin
+  salida a internet) con el mismo código de Odoo 19 Enterprise.
+- **D6** se hace en la copia: se instala con `-i enteza_asistente_boda` y se ejecutan las pruebas
+  automáticas (`--test-enable --test-tags /enteza_asistente_boda`). El nivel A del test-plan pasa
+  de «escrita, no ejecutada» a pasa / no pasa.
+- **D7** y todas las pruebas en pantalla (P-01 a P-09) se hacen en la copia, con presupuestos en
+  borrador.
+- **Producción**, al final y con confirmación aparte: commit → push → `invoke git-aggregate` →
+  Actualizar lista → Instalar → `state` por RPC.
+- Confirmado el 20-12-2026 con el código EE 19 de la copia y por RPC: lo leído en EE 18 en
+  «Cambios 5» se mantiene (menú raíz 378, configuración 388 solo para responsables, onchanges de
+  fechas solo recalculan el nombre, `_compute_pricelist_item_id` vacío en alquiler).
+
+## Reports
+
+no reports needed
+
+(El asistente no imprime nada. El resumen va al chatter del pedido en HTML: ver AC21.)
+
+## Tours
+
+no tours needed
+
+(Formularios y listas nativos sin JavaScript propio. Las pruebas de pantalla P-01 a P-09 se hacen a
+mano en la copia de pruebas.)
+
+## Demo data
+
+no demo data
+
+(La configuración inicial la siembra `post_init_hook` con datos reales, no demo. Las pruebas crean
+sus propios artículos en `tests/common.py`.)
+
+## Documentation
+
+En castellano, fragmentos OCA en `readme/`:
+- `DESCRIPTION.md`: qué hace el asistente (9 pasos, resumen con disponibilidad, añadir al pedido,
+  cobro por plaza, perfiles) y qué no hace (no confirma pedidos, no toca artículos ni el catálogo).
+- `CONFIGURE.md`: menú de configuración del responsable (formatos, sillas y cojines, colecciones,
+  reglas, ajustes por compañía), precio por plaza acordado en el cliente y perfiles de cliente y de
+  tipo.
+- `USAGE.md`: recorrido del comercial, qué pasa al repetir el asistente, el aviso de líneas
+  modificadas y lo de «Lo que nota el comercial» de «Cambios 5» sobre el cobro por plaza.
+- `HISTORY.md`: `19.0.1.0.0`, spec 008, con el resultado real de las pruebas en la copia.

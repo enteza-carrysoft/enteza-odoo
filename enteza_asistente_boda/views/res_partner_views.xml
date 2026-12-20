@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- AC18: precio por plaza acordado, solo visible y editable para el responsable de ventas. -->
+    <record id="view_partner_form_enteza_boda" model="ir.ui.view">
+        <field name="name">res.partner.form.enteza.boda</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='sale']" position="inside">
+                <field name="enteza_precio_plaza" groups="sales_team.group_sale_manager"
+                       invisible="not is_company and parent_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Alquiler → Configuración (sale_renting.menu_rental_config, id 388) → Asistente de boda.
+        Solo el responsable de ventas (AC22). En el XML del menuitem se escribe `groups=`: con
+        `group_ids=` la vista no pasa el esquema de la 19 (lección de enteza_logistica, 6ef47f9).
+        «Perfiles de cliente» (bajo sale_renting.rental_menu_root, id 378) llega en la fase D3b.
+    -->
+    <menuitem id="menu_enteza_boda_config" name="Asistente de boda"
+              parent="sale_renting.menu_rental_config" sequence="50"
+              groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_enteza_boda_formato_mesa" name="Formatos de mesa"
+              parent="menu_enteza_boda_config" sequence="10"
+              action="action_enteza_boda_formato_mesa"/>
+    <menuitem id="menu_enteza_boda_silla" name="Sillas y cojines"
+              parent="menu_enteza_boda_config" sequence="20"
+              action="action_enteza_boda_silla"/>
+    <menuitem id="menu_enteza_boda_coleccion" name="Colecciones"
+              parent="menu_enteza_boda_config" sequence="30"
+              action="action_enteza_boda_coleccion"/>
+    <menuitem id="menu_enteza_boda_regla" name="Reglas"
+              parent="menu_enteza_boda_config" sequence="40"
+              action="action_enteza_boda_regla"/>
+    <menuitem id="menu_enteza_boda_ajustes" name="Ajustes"
+              parent="menu_enteza_boda_config" sequence="50"
+              action="action_enteza_boda_ajustes"/>
+</odoo>
