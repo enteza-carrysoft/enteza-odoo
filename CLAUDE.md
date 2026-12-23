@@ -14,8 +14,8 @@ módulos con su estado real y dónde está el código fuente de Odoo.
 
 Enteza alquila material para eventos (sillas, mesas, vajilla), con dos sociedades
 independientes: **Visueña de Material Plegable ("Vimaple")** y **Stileum**. Migraron de Odoo
-15 a Odoo 19 EE en agosto de 2026. **El almacén físico NO se gestiona en Odoo** (corregido el
-2026-10-07: lo que se anotó el 2026-08-07 era falso). Siguen con la aplicación legacy y los
+15 a Odoo 19 EE en agosto de 2026. **El almacén físico NO se gestiona en Odoo** (verificado el
+2026-10-07). Siguen con la aplicación legacy y los
 pedidos en papel. En Odoo las existencias solo se tocan con ajustes (altas por compra, bajas
 por faltas), y desde el 2026-10-07 el ajuste **«Traslado de alquiler»
 (`group_rental_stock_picking`) está desactivado**: los alquileres ya no generan albaranes.
@@ -25,18 +25,20 @@ que ser reversible y trazable. Eso pesa más que la automatización.
 
 ## Restricciones que condicionan todo
 
-1. **`enteza` es producción**, con la contabilidad migrada y cuadrada al céntimo. No hay
-   staging. Confirmar con el usuario antes de cualquier escritura.
+1. **`enteza` es producción**, con la contabilidad migrada y cuadrada al céntimo. Confirmar
+   con el usuario antes de cualquier escritura.
 2. **El hosting es Doodba, no un `git pull` plano**: el addons path se rellena con
    `git-aggregate` a partir de `repos.yaml`, y ese paso **no se dispara solo con el push** —
    hay que invocar `invoke git-aggregate` en el servidor. Commit → push → `invoke
    git-aggregate` → Actualizar lista de aplicaciones → Instalar. Que un módulo **aparezca**
-   en la lista no quiere decir que esté instalado: comprobar el `state` por RPC. Sigue sin
-   haber acceso a `odoo -u` ni a `odoo-bin --test-enable`. El camino alternativo del zip por
+   en la lista no quiere decir que esté instalado: comprobar el `state` por RPC. En
+   producción no hay acceso a `odoo -u` ni a `odoo-bin --test-enable`. El camino alternativo del zip por
    `base.import.module` tiene dos trampas con fallo silencioso — están documentadas en el
    skill, igual que el detalle completo de este fallo (medido el 2026-09-13).
-3. **No se pueden ejecutar pruebas automatizadas.** Se escriben igualmente, pero al entregar
-   hay que decir siempre que están validadas por sintaxis y **no ejecutadas**.
+3. **Las pruebas automatizadas no se ejecutan en producción.** Existe una copia de pruebas
+   donde sí se ejecutan (ver specs 008 y 009). Al entregar, decir que están validadas por
+   sintaxis y **no ejecutadas**, salvo que se hayan ejecutado en la copia, citando el
+   resultado.
 4. **Las existencias de Odoo no son fiables todavía.** Hay cantidades cargadas, pero con
    errores: 104.017 uds fantasma en `Customers/Alquiler`, más de 1.000 quants negativos y
    datos imposibles como 1.000.009 kg de mantelería en Jerez. El 2026-10-07 se cancelaron
@@ -61,7 +63,7 @@ que ser reversible y trazable. Eso pesa más que la automatización.
 
 ## Antes de crear un módulo
 
-**Comprobar si ya existe.** Hay 33 módulos en el repositorio y varios resuelven cosas que
+**Comprobar si ya existe.** Hay muchos módulos en el repositorio y varios resuelven cosas que
 parecen pendientes. Ver `references/catalogo-modulos.md` del skill.
 
 Y no instalar nunca dos módulos que calculen disponibilidad de stock a la vez: se reparten el

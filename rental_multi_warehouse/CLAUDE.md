@@ -15,7 +15,7 @@ No `odoo -u` or `odoo-bin --test-enable` access on this instance — deploy is c
 ## Development Notes
 
 - Both `rental.warehouse.assignment` and the `sale.order.line` extensions live in the same file (`models/sale_order_line.py`) — this is where the bulk of the business logic resides
-- The `action_confirm()` override in `sale_order.py` calls `super()` and then creates assignments/transfers — order of operations matters
+- The `action_confirm()` override in `sale_order.py` creates the inter-warehouse assignments/transfers first and only then calls `super()`; a stock deficit raises `UserError` before the order is confirmed — order of operations matters
 - The widget communicates with the backend via `orm.call()` to `get_multi_wh_availability_data` on `sale.order.line`
 - The cron method `_cron_check_pending_transfers()` lives on `rental.warehouse.assignment`
 - No unit tests currently exist in the module

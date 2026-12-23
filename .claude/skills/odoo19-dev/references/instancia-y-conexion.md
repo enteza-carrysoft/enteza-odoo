@@ -11,11 +11,12 @@
 | Compañías | `1` Visueña de Material Plegable, S.L. ("Vimaple") · `2` Stileum |
 | Jerarquía | **Ninguna**: las dos compañías son independientes, sin `parent_id` |
 
-No hay instancia de staging ni de desarrollo. No hay acceso al filesystem del servidor ni a
-`odoo-bin`. Todo se hace por RPC.
+En producción no hay acceso al filesystem del servidor ni a `odoo-bin`: todo se hace por RPC.
+Aparte existe una copia de pruebas donde sí se ejecutan las pruebas automatizadas
+(`--test-enable`); ver specs 008 y 009.
 
-**Consecuencia que hay que decir en cada entrega:** no se pueden ejecutar pruebas
-automatizadas (`--test-enable`). Lo que se entrega está validado por sintaxis, no ejecutado.
+**Consecuencia que hay que decir en cada entrega:** si las pruebas no se han ejecutado en la
+copia, lo que se entrega está validado por sintaxis, no ejecutado.
 
 ## Credenciales
 
@@ -151,8 +152,8 @@ Odoo leyó el manifiesto **del filesystem** (llegó por `git pull`) y `True` cua
 > Es fácil creer que un módulo está instalado cuando solo está presente. Verificar siempre el
 > `state` por RPC.
 
-Seguir sin acceso a `odoo -u`: **no se pueden ejecutar pruebas** ni forzar actualizaciones
-desde CLI. La actualización se pide por la interfaz o por
+En producción no hay acceso a `odoo -u`: **allí no se pueden ejecutar pruebas** ni forzar
+actualizaciones desde CLI. La actualización se pide por la interfaz o por
 `ir.module.module.button_immediate_upgrade` por RPC.
 
 ### La otra vía: zip por `base.import.module`

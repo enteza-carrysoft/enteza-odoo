@@ -332,9 +332,9 @@ nunca un `sudo()` global al método entero.
 
 Se escriben con `TransactionCase` y `@tagged('post_install', '-at_install')`.
 
-⚠️ **No se pueden ejecutar**: no hay acceso a `odoo-bin --test-enable` en el hosting. Se
-escriben igualmente —documentan el comportamiento esperado y valdrán el día que haya
-staging— pero **al entregar hay que decir que no están ejecutadas**.
+⚠️ **En producción no se pueden ejecutar**: no hay acceso a `odoo-bin --test-enable`. Existe
+una copia de pruebas donde sí se ejecutan (ver specs 008 y 009). Si no se han ejecutado allí,
+**al entregar hay que decir que no están ejecutadas**.
 
 Para montar escenarios, copiar los idiomas de `sale_stock_renting/tests/test_rental.py` en vez
 de pelearse con los campos calculados:
@@ -348,7 +348,7 @@ quant.action_apply_inventory()
 
 ## Antes de escribir un módulo nuevo
 
-**Mirar si ya existe.** Ver `catalogo-modulos.md`: hay 33 módulos en el repositorio y varios
+**Mirar si ya existe.** Ver `catalogo-modulos.md`: hay muchos módulos en el repositorio y varios
 resuelven cosas que parecen pendientes. Instalar dos módulos que resuelven lo mismo por vías
 distintas —sobre todo si ambos calculan stock— produce cifras que no cuadran y es muy difícil
 de diagnosticar después.

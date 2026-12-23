@@ -33,12 +33,14 @@ escritas**.
 
 1. **`enteza` es PRODUCCIÓN** con la contabilidad migrada y cuadrada al céntimo. Antes de
    escribir, confirmar con el usuario. `archive` antes que `unlink`.
-2. **No hay instancia de pruebas ni acceso al filesystem del servidor** (hosting Xtendoo).
-   No se pueden ejecutar pruebas con `odoo-bin --test-enable`. Todo lo que se entregue está
-   validado por sintaxis, no por ejecución: **decirlo siempre al entregar**.
+2. **En producción no hay acceso al filesystem del servidor** (hosting Xtendoo) ni se pueden
+   ejecutar pruebas. Existe una copia de pruebas donde sí se ejecutan con
+   `odoo-bin --test-enable` (ver specs 008 y 009). Si no se han ejecutado allí, lo entregado
+   está validado por sintaxis, no por ejecución: **decirlo siempre al entregar**; si se han
+   ejecutado, citar el resultado.
 3. **Verificar contra la instancia antes de asumir.** Un campo puede llamarse distinto o no
    existir. Una consulta cuesta segundos; un manifiesto mal es una instalación rota.
-4. **Mirar primero si ya existe.** Ver `references/catalogo-modulos.md`. Hay 33 módulos y
+4. **Mirar primero si ya existe.** Ver `references/catalogo-modulos.md`. Hay muchos módulos y
    varios resuelven cosas que parecen pendientes.
 5. **Credenciales solo en `.env.local`** (no versionado). Nunca en código ni en salidas.
 
@@ -71,9 +73,7 @@ posteriores a `/web/dataset/call_kw/<modelo>/<método>`. Está verificado en las
 
 ## Cómo se instala un módulo aquí
 
-**El hosting es Doodba** (corregido el 2026-09-13; hasta ahora esto decía "Xtendoo hace
-`git pull`", y esa versión incompleta hizo perder dos rondas enteras dando por buena una
-actualización que no había llegado al servidor). Los addons no se clonan sin más: Doodba los
+**El hosting es Doodba.** Los addons no se clonan sin más: Doodba los
 trae a `odoo/custom/src/` a partir de `repos.yaml` mediante `git-aggregate`, y ese paso **no
 se dispara solo con el push a `19.0`** — hace falta invocar `invoke git-aggregate` en el
 servidor. El flujo real: Commit → push → `invoke git-aggregate` → Aplicaciones → Actualizar
@@ -86,7 +86,7 @@ antes no se corrió `invoke git-aggregate`. Comprobar siempre el `state` por RPC
 por buena una instalación. En `ir.module.module`, `imported = False` indica que llegó por
 filesystem.
 
-Sigue sin haber acceso a `odoo -u`, así que **no se pueden ejecutar pruebas**.
+En producción no hay acceso a `odoo -u`, así que **allí no se pueden ejecutar pruebas**.
 
 La otra vía, zip por `base.import.module`, sigue disponible y tiene dos trampas medidas, las
 dos con fallo **silencioso**:
@@ -137,19 +137,15 @@ Cómo consultar el repositorio sin bajárselo entero, y qué ficheros son los qu
   concentrado en fines de semana.
 - **Renombrados y cambios de la 19 que más muerden**: `product_uom`→`product_uom_id` (sólo en
   `sale.order.line`; en `stock.move` sigue siendo `product_uom`) ·
-  `stock.picking.move_ids_without_package` **eliminado** (usar `move_ids`; costó un
-  `AttributeError` en producción en `rental_custom` el 2026-08-08 porque el código nuevo copió
-  el nombre de un método antiguo del propio repo sin volver a comprobarlo por RPC — ese código
-  antiguo tampoco se había ejecutado nunca) · `tax_id`→`tax_ids` ·
+  `stock.picking.move_ids_without_package` **eliminado** (usar `move_ids`) · `tax_id`→`tax_ids` ·
   `type='product'`→`type='consu'` + `is_storable=True` · `detailed_type` y `uom_po_id`
   eliminados · `attrs`/`states` eliminados en vistas (usar `invisible="..."`, `readonly="..."`
   directos) · en `uom.uom` el factor es `relative_factor`, no `factor` · **`res.groups` ya no
   tiene `category_id`**: ahora el grupo apunta a `privilege_id` (modelo nuevo
   `res.groups.privilege`), y es el privilegio el que apunta a la `ir.module.category` — un
   `<record model="res.groups">` con `category_id` falla la instalación con `ValueError:
-  Invalid field 'category_id' in 'res.groups'` (repetido dos veces ya: `rental_custom` el
-  2026-08-07 y `enteza_prestamo_intercompania` el 2026-08-01, que documenta el patrón completo
-  en `enteza_prestamo_intercompania/security/prestamo_security.xml`).
+  Invalid field 'category_id' in 'res.groups'` (patrón completo en
+  `enteza_prestamo_intercompania/security/prestamo_security.xml`).
 - **Alquiler**: `sale_renting` **y `sale_stock_renting`** están instalados. El segundo trae
   el **motor de disponibilidad completo** (`product._get_unavailable_qty`), el padding y la
   ubicación de alquiler. Antes de calcular disponibilidad a mano, leer
@@ -165,12 +161,11 @@ Cómo consultar el repositorio sin bajárselo entero, y qué ficheros son los qu
   (`_write_rental_lines`, leído en el código de la 18 EE). Se puede volver a activar en
   Alquiler → Ajustes, pero antes hace falta un inventario real. Los 503 albaranes de
   alquileres pasados se cancelaron ese día.
-- **Módulos propios de Enteza instalados** (versiones verificadas por RPC el 2026-10-07; las
-  anteriores pueden haber cambiado, comprobar siempre): `enteza_calendario_eventos` (vista
-  calendario nativa pivotada en `event_date`), `enteza_panel_eventos` (`19.0.5.0.0`),
-  **`enteza_prestamo_intercompania`** (`19.0.10.1.0`: un pedido nunca reserva más de lo que
-  pide y un alquiler ya empezado no propone préstamo) y `rental_custom` (`19.0.1.16.1`:
-  «Registrar faltas» desde el pedido). `enteza_panel_eventos` **depende de**
+- **Módulos propios de Enteza instalados**: `enteza_calendario_eventos` (vista calendario nativa
+  pivotada en `event_date`), `enteza_panel_eventos`, **`enteza_prestamo_intercompania`** (un
+  pedido nunca reserva más de lo que pide y un alquiler ya empezado no propone préstamo) y
+  `rental_custom` («Registrar faltas» desde el pedido). La versión instalada se comprueba
+  siempre por RPC. `enteza_panel_eventos` **depende de**
   `enteza_prestamo_intercompania` desde su `19.0.4.0.0` (columna «Prestados» del bloque de
   material): no se puede desinstalar el segundo sin romper el primero. Un intento anterior de
   subir el módulo de préstamo falló por un `<group expand=…>` en la vista de búsqueda: ver
@@ -213,7 +208,7 @@ Cómo consultar el repositorio sin bajárselo entero, y qué ficheros son los qu
   en Sevilla −53.502 para marzo de 2027) y el módulo de préstamo lo atribuía a pedidos que
   se pisaban. Antes de diagnosticar una disponibilidad rara, mirar `outgoing_qty`,
   `incoming_qty` y la reserva de los quants.
-- **Dos almacenes** (verificado el 2026-08-01, corrige el estado anterior): `Sevilla` (`SEV`,
+- **Dos almacenes** (verificado el 2026-08-01): `Sevilla` (`SEV`,
   compañía 1 Vimaple) y `Jerez` (`JER`, compañía 2 Stileum). Stileum **ya tiene almacén**. El
   cliente ha confirmado que **habrá más**, así que nada debe asumir uno por compañía.
 - **Demanda real**: unos 400 pedidos de alquiler confirmados desde agosto de 2026, aparte de
@@ -224,8 +219,7 @@ Cómo consultar el repositorio sin bajárselo entero, y qué ficheros son los qu
   vive en `account`, **no** en `sale`. Referenciarlo con el prefijo antiguo rompe la
   instalación. Está activado desde el 2026-08-01.
 - **Contexto del equipo**: arrancaron en Odoo 19 la primera semana de agosto de 2026. **El
-  almacén físico NO se gestiona en Odoo** (corregido el 2026-10-07: lo anotado el 2026-08-07,
-  «el stock se controla desde Odoo», era falso). Usan la aplicación legacy y los pedidos en
+  almacén físico NO se gestiona en Odoo** (verificado el 2026-10-07). Usan la aplicación legacy y los pedidos en
   papel. En Odoo solo hay ajustes de inventario y la baja automática de los pedidos de
   faltas. Priorizar que nada se mueva sin aprobación humana, y que todo sea reversible y
   trazable, por encima de la automatización.
@@ -246,7 +240,7 @@ Cómo consultar el repositorio sin bajárselo entero, y qué ficheros son los qu
 - `references/alquiler-en-19.md` — `sale_renting` y `sale_stock_renting`: motor de
   disponibilidad, padding, `reservation_begin`, `rental_status`, campos almacenados y no
   almacenados, y qué NO reimplementar.
-- `references/catalogo-modulos.md` — los 33 módulos del repositorio con su estado real de
+- `references/catalogo-modulos.md` — los módulos del repositorio con su estado real de
   instalación, y cuáles solapan entre sí.
 - `references/owl-acciones-cliente.md` — cuándo hace falta un componente OWL propio en vez de
   una vista nativa, el esqueleto que funciona en la 19 y las trampas medidas (`toISOString`,
