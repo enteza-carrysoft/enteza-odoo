@@ -1,4 +1,4 @@
-"""Disponibilidad y semáforo (PRP §6, §15). No ejecutados: ver README del módulo.
+"""Disponibilidad y semáforo (PRP §6, §15).
 
 Monta escenarios copiando el idioma de `sale_stock_renting/tests/test_rental.py`
 (`with_context(in_rental_app=True)`, `stock.quant` + `action_apply_inventory()`), tal como
@@ -6,6 +6,11 @@ recomienda `references/convenciones-modulo.md` del skill `odoo19-dev`.
 """
 from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
+
+from .common import dia
+
+DESDE = dia(59) + ' 08:00:00'
+HASTA = dia(61) + ' 18:00:00'
 
 
 @tagged('post_install', '-at_install')
@@ -42,7 +47,7 @@ class TestAvailability(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.env['res.partner'].create({'name': 'Otro cliente'}).id,
             'warehouse_id': self.warehouse.id,
-            'event_date': '2026-09-12',
+            'event_date': dia(60),
             'rental_start_date': desde,
             'rental_return_date': hasta,
         })
@@ -50,35 +55,37 @@ class TestAvailability(TransactionCase):
             'order_id': pedido.id,
             'product_id': self.product.id,
             'product_uom_qty': qty,
+            'is_rental': True,
         })
-        pedido.action_confirm()
+        # Sin el diálogo de préstamo entre compañías, que no es lo que se prueba.
+        pedido.with_context(enteza_prestamo_aceptado=True).action_confirm()
         return pedido
 
     def test_full_availability_is_green(self):
         color = self.product._enteza_portal_semaforo(
             5,
-            fields.Datetime.to_datetime('2026-09-11 08:00:00'),
-            fields.Datetime.to_datetime('2026-09-13 18:00:00'),
+            fields.Datetime.to_datetime(DESDE),
+            fields.Datetime.to_datetime(HASTA),
             self.warehouse,
         )
         self.assertEqual(color, 'green')
 
     def test_partial_availability_is_amber(self):
-        self._crear_alquiler_confirmado(7, '2026-09-11 08:00:00', '2026-09-13 18:00:00')
+        self._crear_alquiler_confirmado(7, DESDE, HASTA)
         color = self.product._enteza_portal_semaforo(
             5,
-            fields.Datetime.to_datetime('2026-09-11 08:00:00'),
-            fields.Datetime.to_datetime('2026-09-13 18:00:00'),
+            fields.Datetime.to_datetime(DESDE),
+            fields.Datetime.to_datetime(HASTA),
             self.warehouse,
         )
         self.assertEqual(color, 'amber')
 
     def test_no_availability_is_red(self):
-        self._crear_alquiler_confirmado(10, '2026-09-11 08:00:00', '2026-09-13 18:00:00')
+        self._crear_alquiler_confirmado(10, DESDE, HASTA)
         color = self.product._enteza_portal_semaforo(
             1,
-            fields.Datetime.to_datetime('2026-09-11 08:00:00'),
-            fields.Datetime.to_datetime('2026-09-13 18:00:00'),
+            fields.Datetime.to_datetime(DESDE),
+            fields.Datetime.to_datetime(HASTA),
             self.warehouse,
         )
         self.assertEqual(color, 'red')
@@ -94,8 +101,8 @@ class TestAvailability(TransactionCase):
         partner = self._crear_cliente_portal()
         pedido = self.env['sale.order']._enteza_portal_get_or_create(partner)
         pedido.write({
-            'rental_start_date': '2026-09-11 08:00:00',
-            'rental_return_date': '2026-09-13 18:00:00',
+            'rental_start_date': DESDE,
+            'rental_return_date': HASTA,
         })
         self.env.company.enteza_portal_semaforo = True
 
@@ -111,8 +118,8 @@ class TestAvailability(TransactionCase):
         partner = self._crear_cliente_portal()
         pedido = self.env['sale.order']._enteza_portal_get_or_create(partner)
         pedido.write({
-            'rental_start_date': '2026-09-11 08:00:00',
-            'rental_return_date': '2026-09-13 18:00:00',
+            'rental_start_date': DESDE,
+            'rental_return_date': HASTA,
         })
         self.env.company.enteza_portal_semaforo = False
 
@@ -126,8 +133,8 @@ class TestAvailability(TransactionCase):
         })
         color = servicio._enteza_portal_semaforo(
             1,
-            fields.Datetime.to_datetime('2026-09-11 08:00:00'),
-            fields.Datetime.to_datetime('2026-09-13 18:00:00'),
+            fields.Datetime.to_datetime(DESDE),
+            fields.Datetime.to_datetime(HASTA),
             self.warehouse,
         )
         self.assertEqual(color, 'grey')

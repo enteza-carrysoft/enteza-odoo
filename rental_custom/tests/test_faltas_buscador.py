@@ -58,7 +58,8 @@ class TestFaltasBuscador(TransactionCase):
         pedido = self._alquiler(productos)
         asistente = self._asistente(pedido)
         self.assertEqual(
-            asistente.line_ids.mapped('product_id').ids,
+            # Lista y no `mapped`: el vaso está dos veces y un recordset lo dejaría en una.
+            [linea.product_id.id for linea in asistente.line_ids],
             [p.id for p in productos],
         )
         self.assertEqual(asistente.line_ids.mapped('sale_line_id'),

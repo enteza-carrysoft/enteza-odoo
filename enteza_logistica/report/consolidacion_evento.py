@@ -30,11 +30,16 @@ class ReportConsolidacionBase(models.AbstractModel):
             albaranes |= self._enteza_lineas_seccion(actual, etiqueta, almacen, tipo_prep, naves)
         entrega = pedido.partner_shipping_id
         principal = pedido.enteza_pedido_principal_id
+        lugar = pedido._enteza_lugar_evento()
         return {
             'pedido': pedido,
             'titulo': (self.env._("Ampliación %(pedido)s (de %(principal)s)", pedido=pedido.name,
                                   principal=principal.name) if principal else pedido.name),
             'destinos': sorted(set(albaranes.location_dest_id.mapped('complete_name'))),
+            'lugar_nombre': lugar.display_name if lugar else '',
+            'lugar_direccion': lugar._enteza_direccion_texto() if lugar else '',
+            # Con lugar, la entrega solo se imprime si no es el propio cliente.
+            'muestra_entrega': not lugar or entrega != pedido.partner_id,
             'entrega_nombre': entrega.display_name,
             'entrega_direccion': entrega._display_address(without_company=True) if entrega else '',
             'naves': sorted(naves.values(), key=lambda e: e['nave'].name or '~'),

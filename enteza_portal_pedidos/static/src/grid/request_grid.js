@@ -1,653 +1,499 @@
 /** @odoo-module **/
 
-import { Component, useState, useRef, onWillStart, onMounted, onPatched, onWillUnmount } from "@odoo/owl";
+import {
+    Component, onWillStart, onWillUnmount, useExternalListener, useRef, useState,
+} from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { RequestService } from "../services/request_service";
-import { buildTextIndex, buildTagIndex, matchesText, searchWords } from "../services/catalog_index";
+import { buildTextIndex, searchWords } from "../services/catalog_index";
+import { coincide, filtrosVacios } from "../services/catalog_filter";
+import { cestoDesdeLineas, cestoTrasGuardar, mismoCesto } from "../services/cesto";
+import { BorradorLocal } from "../services/borrador_local";
+import { Semaforo } from "../services/semaforo";
+import { formatQty } from "../services/parse_qty";
 import { FilterBar } from "../filters/filter_bar";
-import { QtyCell } from "./qty_cell";
 import { AvailabilityDot } from "./availability_dot";
+import { EventDates } from "./event_dates";
+import { QtyCell } from "./qty_cell";
+import { SubmitReview } from "./submit_review";
+import { useAltoBanda } from "./use_alto_banda";
 
-// Ventana de render (PRP v2 §5.2, §7.2, F2): cuántas filas se pintan en el DOM de una vez.
-// Antes se pintaban las 1.025 de golpe -con 0 facetas configuradas (verificado por RPC), el
-// cliente estaba casi siempre ante el catálogo entero-, y cada confirmación de cantidad
-// repintaba las 1.025 filas y sus componentes hijos. Cambiar cualquier filtro reinicia la
-// ventana: es progressive disclosure, no solo rendimiento.
-const FILAS_INICIALES = 60;
-const FILAS_INCREMENTO = 60;
-
-// Autoguardado: tiempo de inactividad tras la última tecla antes de reconciliar el cesto
-// completo con el servidor (PRP v2 §2.2, F1/F2).
+// Filas que se pintan de una vez (PRP v2 §7.2): el catálogo pasa de mil artículos.
+const FILAS = 60;
 const AUTOSAVE_DEBOUNCE_MS = 2500;
 
-const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-
-/**
- * Rejilla de solicitud (PRP §9). Raíz montada como componente público del portal -no del
- * backend-, registrada en `public_components` (PRP §9.1).
- *
- * PRP v2 (2026-08-08): reescrita sobre el guardado idempotente del cesto completo (F1), la
- * ventana de render (F2), la fecha única derivada (D2) y el almacén fijo del cliente (D3).
- */
+/** Rejilla de solicitud (PRP §9; spec 011). Componente público del portal. */
 export class RequestGrid extends Component {
     static template = "enteza_portal_pedidos.RequestGrid";
-    static components = { FilterBar, QtyCell, AvailabilityDot };
+    static components = { FilterBar, QtyCell, AvailabilityDot, EventDates, SubmitReview };
     static props = {};
 
     setup() {
         this.orderId = this._leerOrderId();
         this.service = new RequestService(this.orderId);
+        this.semaforo = new Semaforo(this.service);
+        this.borradorLocal = new BorradorLocal(this.orderId);
+        this.formatQty = formatQty;
 
-        // Índices y catálogo: NO son reactivos a propósito (PRP §9.5). Se construyen una
-        // sola vez al cargar y no cambian mientras el cliente filtra o teclea cantidades;
-        // envolverlos en `useState` solo obligaría a Owl a vigilar 1.025 objetos sin ningún
-        // beneficio, porque nada en la plantilla los lee directamente -solo los métodos.
+        // Fuera del estado reactivo a propósito: la plantilla no depende de que cambien.
         this.textIndex = new Map();
-        this.tagIndex = new Map();
-        this._productsById = new Map();
-        this._searchWords = [];
+        this.productsById = new Map();
+        this._version = 0; // sube con cada cambio del cesto
+        this._headerSinGuardar = null; // fechas que el servidor aún no ha aceptado
+        this._notaGuardada = "";
         this._autosaveTimer = null;
 
-        // Referencias para medir en tiempo real la altura del bloque superior fijo
-        // (toolbar + avisos + cabecera + filtros) y pegar la cabecera de la tabla justo
-        // debajo -en vez de sumar estimaciones en rem a mano, que dejaron de cuadrar en
-        // cuanto la cabecera creció (PRP v2, corrección reportada en real el 2026-08-08).
         this.rootRef = useRef("root");
-        this.stickyTopRef = useRef("stickyTop");
-        this._resizeObserver = null;
+        useAltoBanda(this.rootRef, useRef("stickyTop"));
 
         this.state = useState({
             cargando: true,
             error: null,
             order: {},
-            eventDateInput: "",
-            ajustando: false,
-            pickupInput: "",
-            returnInput: "",
             categories: [],
             facets: [],
             products: [],
-            lines: {}, // productId -> cantidad
+            lines: {}, // productId -> cantidad en pantalla
+            guardadas: {}, // productId -> {qty, subtotal} según el servidor
+            extraLines: [],
+            totals: {},
             availability: {}, // productId -> 'green'|'amber'|'red'|'grey'
-            boxWarnings: {}, // productId -> aviso de múltiplo devuelto por el servidor
-            avisos: [], // avisos NO bloqueantes del último guardado (antelación, ignorados)
-            totals: { untaxed: 0, tax: 0, total: 0 },
+            avisosFechas: [],
+            avisosCesto: [],
             visibleProductIds: [],
-            renderWindow: FILAS_INICIALES,
-            filters: {
-                text: "",
-                categoryIds: [],
-                facetTagIds: {}, // facetId -> [tagId, ...]
-                onlyHabitual: false,
-                onlyWithQty: false,
-                hideUnavailable: false,
-            },
-            customerNote: "",
+            renderWindow: FILAS,
+            filters: filtrosVacios(),
+            nota: "",
             estadoGuardado: null, // null|'pendiente'|'guardando'|'guardado'|'error'
-            guardandoManual: false,
-            enviando: false,
-            mensaje: null, // {tipo: 'success'|'danger', texto: '...'}
-            borrador: null, // cesto encontrado en localStorage, distinto del servidor
+            ocupado: false, // guardando antes del repaso o enviando
+            repasando: false,
+            mensaje: null, // {tipo: 'success'|'danger', texto}
+            borrador: null, // cesto de una sesión anterior, distinto del servidor
         });
 
         onWillStart(() => this._cargar());
-        // `onMounted` no basta por sí solo: mientras `state.cargando` es `true` la
-        // plantilla muestra el spinner y `.enteza_sticky_top` ni existe en el DOM todavía
-        // -se monta más tarde, en un PATCH cuando `_cargar()` termina-. `onPatched` reintenta
-        // en cada repintado, pero `_intentarObservarSticky` es idempotente (no hace nada si
-        // ya hay un observer activo), así que no cuesta nada de más.
-        onMounted(() => this._intentarObservarSticky());
-        onPatched(() => this._intentarObservarSticky());
-        onWillUnmount(() => {
-            clearTimeout(this._autosaveTimer);
-            if (this._resizeObserver) {
-                this._resizeObserver.disconnect();
+        onWillUnmount(() => clearTimeout(this._autosaveTimer));
+        useExternalListener(window, "beforeunload", (ev) => {
+            if (["pendiente", "guardando", "error"].includes(this.state.estadoGuardado)) {
+                ev.preventDefault();
             }
         });
-    }
-
-    _intentarObservarSticky() {
-        if (this._resizeObserver || !this.stickyTopRef.el || !this.rootRef.el) {
-            return;
-        }
-        if (typeof ResizeObserver === "undefined") {
-            // Navegador sin soporte (residual): se queda con el valor de arranque de
-            // `--enteza-sticky-h` del SCSS -peor que medido, pero no rompe nada.
-            return;
-        }
-        this._resizeObserver = new ResizeObserver(() => {
-            const alto = this.stickyTopRef.el.getBoundingClientRect().height;
-            this.rootRef.el.style.setProperty("--enteza-sticky-h", `${Math.ceil(alto)}px`);
-        });
-        this._resizeObserver.observe(this.stickyTopRef.el);
     }
 
     _leerOrderId() {
-        // El id viaja por un <script type="application/json">, no por el mecanismo de
-        // `props` de `owl-component` (PRP §9.1, ver portal_templates.xml para el porqué).
         const elemento = document.getElementById("enteza_portal_pedidos_data");
-        if (!elemento) {
-            return 0;
-        }
-        try {
-            return JSON.parse(elemento.textContent).orderId || 0;
-        } catch {
-            return 0;
-        }
+        return elemento ? JSON.parse(elemento.textContent).orderId : 0;
     }
 
     async _cargar() {
-        try {
-            const resultado = await this.service.catalogo();
-            if (!resultado.ok) {
-                this.state.error = resultado.error;
-                return;
-            }
-            this.state.order = resultado.order;
-            this.state.eventDateInput = resultado.order.event_date || "";
-            this.state.categories = resultado.categories;
-            this.state.facets = resultado.facets;
-            this.state.products = resultado.products;
-            this.state.totals = resultado.totals;
-            this.state.customerNote = resultado.order.customer_note || "";
+        const resultado = await this.service.catalogo();
+        this.state.cargando = false;
+        if (!resultado.ok) {
+            this.state.error = resultado.error;
+            return;
+        }
+        Object.assign(this.state, {
+            order: resultado.order,
+            categories: resultado.categories,
+            facets: resultado.facets,
+            products: resultado.products,
+            nota: resultado.order.customer_note,
+            lines: cestoDesdeLineas(resultado.lines),
+        });
+        this._notaGuardada = resultado.order.customer_note;
+        this._anotarGuardadas(resultado);
+        this.productsById = new Map(resultado.products.map((p) => [p.id, p]));
+        this.textIndex = buildTextIndex(resultado.products);
+        // Para quien repite, sus habituales SON su pedido (PRP v2 §7.1).
+        this.state.filters.onlyHabitual = resultado.products.some((p) => p.habitual);
+        this._filtrar();
 
-            const lineasServidor = {};
-            for (const linea of resultado.lines) {
-                lineasServidor[linea.product_id] = linea.qty;
-            }
-            this.state.lines = lineasServidor;
-
-            this._productsById = new Map(resultado.products.map((p) => [p.id, p]));
-            this.textIndex = buildTextIndex(resultado.products);
-            this.tagIndex = buildTagIndex(resultado.products);
-
-            // Entrada por el camino corto (PRP v2 §7.1): si el cliente tiene artículos
-            // habituales, el filtro arranca activado -para quien repite, eso ES su pedido.
-            this.state.filters.onlyHabitual = resultado.products.some((p) => p.habitual);
-
-            this._recomputeVisible();
-            this._precargarDisponibilidad();
-
-            const borradorLocal = this._leerBorradorLocal();
-            if (borradorLocal && JSON.stringify(borradorLocal) !== JSON.stringify(lineasServidor)) {
-                this.state.borrador = borradorLocal;
-            }
-        } catch (error) {
-            this.state.error = "No se ha podido cargar el catálogo. Recarga la página.";
-            console.error(error); // eslint-disable-line no-console
-        } finally {
-            this.state.cargando = false;
+        const borrador = this.borradorLocal.leer();
+        if (borrador && !mismoCesto(borrador, this.state.lines)) {
+            this.state.borrador = borrador;
         }
     }
 
-    // ------------------------------------------------------------------
-    // Borrador local (PRP v2 §F2): red de seguridad del guardado diferido
-    // ------------------------------------------------------------------
-
-    _claveLocalStorage() {
-        return `enteza_portal_solicitud_${this.orderId}`;
-    }
-
-    _guardarBorradorLocal() {
-        try {
-            localStorage.setItem(this._claveLocalStorage(), JSON.stringify(this.state.lines));
-        } catch {
-            // Almacenamiento no disponible (modo privado, cuota llena...): no es crítico,
-            // el guardado real sigue yendo al servidor igual.
-        }
-    }
-
-    _leerBorradorLocal() {
-        try {
-            const crudo = localStorage.getItem(this._claveLocalStorage());
-            return crudo ? JSON.parse(crudo) : null;
-        } catch {
-            return null;
-        }
-    }
-
-    _limpiarBorradorLocal() {
-        try {
-            localStorage.removeItem(this._claveLocalStorage());
-        } catch {
-            // no-op
-        }
-    }
+    // --- Borrador local: red de seguridad del guardado diferido
 
     onRecuperarBorrador() {
-        this.state.lines = { ...this.state.borrador };
+        const borrador = this.state.borrador;
         this.state.borrador = null;
-        this._recalcularTotalesProvisional();
-        if (this.state.filters.onlyWithQty) {
-            this._recomputeVisible();
-        }
-        this._scheduleAutosave();
+        this._cambiarCesto({ ...borrador });
+        this._filtrar();
     }
 
     onDescartarBorrador() {
         this.state.borrador = null;
-        this._limpiarBorradorLocal();
+        this.borradorLocal.borrar();
     }
 
-    // ------------------------------------------------------------------
-    // Filtrado (PRP §9.3, §9.5)
-    // ------------------------------------------------------------------
+    // --- Filtros
 
-    _matchesFilters(producto, { excludeCategory = false, excludeFacetId = null } = {}) {
-        const f = this.state.filters;
-        if (this._searchWords.length && !matchesText(producto, this.textIndex, this._searchWords)) {
-            return false;
-        }
-        if (!excludeCategory && f.categoryIds.length &&
-                !f.categoryIds.includes(producto.category_id)) {
-            return false;
-        }
-        for (const facetIdStr of Object.keys(f.facetTagIds)) {
-            const tagIds = f.facetTagIds[facetIdStr];
-            if (!tagIds || !tagIds.length) {
-                continue;
-            }
-            if (excludeFacetId !== null && String(facetIdStr) === String(excludeFacetId)) {
-                continue;
-            }
-            const productTagIds = producto.tag_ids || [];
-            if (!tagIds.some((id) => productTagIds.includes(id))) {
-                return false;
-            }
-        }
-        if (f.onlyHabitual && !producto.habitual) {
-            return false;
-        }
-        if (f.onlyWithQty && !(this.state.lines[producto.id] > 0)) {
-            return false;
-        }
-        if (f.hideUnavailable && this.state.availability[producto.id] === "red") {
-            return false;
-        }
-        return true;
+    get _contexto() {
+        return {
+            filters: this.state.filters,
+            words: searchWords(this.state.filters.text),
+            textIndex: this.textIndex,
+            lines: this.state.lines,
+            availability: this.state.availability,
+        };
     }
 
-    _recomputeVisible() {
-        this._searchWords = searchWords(this.state.filters.text);
-        const visibles = [];
-        for (const producto of this.state.products) {
-            if (this._matchesFilters(producto, {})) {
-                visibles.push(producto.id);
-            }
+    _filtrar({ conservarVentana = false } = {}) {
+        const contexto = this._contexto;
+        this.state.visibleProductIds = this.state.products
+            .filter((producto) => coincide(producto, contexto))
+            .map((producto) => producto.id);
+        if (!conservarVentana) {
+            this.state.renderWindow = FILAS;
         }
-        this.state.visibleProductIds = visibles;
-        this.state.renderWindow = FILAS_INICIALES;
+        this._pedirColores();
     }
 
-    /** Contador de una opción de categoría con el resto de filtros aplicados (PRP §9.3).
-     * Solo se llama mientras el desplegable correspondiente está abierto -ver
-     * `facet_dropdown.js`-, así que el coste O(productos) no se paga en cada render. */
+    cambiarFiltro(clave, valor) {
+        this._cambiarFiltros({ [clave]: valor });
+    }
+
+    _cambiarFiltros(cambios) {
+        this.state.filters = { ...this.state.filters, ...cambios };
+        this._filtrar();
+    }
+
+    onFacetChange(facetId, ids) {
+        this._cambiarFiltros({
+            facetTagIds: { ...this.state.filters.facetTagIds, [facetId]: ids },
+        });
+    }
+
+    onClearAllFilters() {
+        this._cambiarFiltros({ categoryIds: [], facetTagIds: {} });
+    }
+
+    onVerTodoElCatalogo() {
+        this._cambiarFiltros(filtrosVacios());
+    }
+
+    /** «Verlas» (AC19): todo lo que tiene cantidad, sin ningún otro filtro. */
+    onVerConCantidad() {
+        this._cambiarFiltros({ ...filtrosVacios(), onlyWithQty: true });
+    }
+
+    onMostrarMas() {
+        this.state.renderWindow += FILAS;
+        this._pedirColores();
+    }
+
     categoryOptionCount(categoryId) {
-        let n = 0;
-        for (const producto of this.state.products) {
-            if (producto.category_id === categoryId &&
-                    this._matchesFilters(producto, { excludeCategory: true })) {
-                n++;
-            }
-        }
-        return n;
+        const contexto = this._contexto;
+        return this.state.products.filter((p) => p.category_id === categoryId
+            && coincide(p, contexto, { categoria: true })).length;
     }
 
-    /** Ídem para una opción de faceta, excluyendo su propia dimensión del filtrado. */
     facetOptionCount(facetId, tagId) {
-        let n = 0;
-        for (const producto of this.state.products) {
-            if ((producto.tag_ids || []).includes(tagId) &&
-                    this._matchesFilters(producto, { excludeFacetId: facetId })) {
-                n++;
-            }
-        }
-        return n;
+        const contexto = this._contexto;
+        return this.state.products.filter((p) => p.tag_ids.includes(tagId)
+            && coincide(p, contexto, { facetId })).length;
     }
-
-    get visibleCount() {
-        return this.state.visibleProductIds.length;
-    }
-
-    get totalCount() {
-        return this.state.products.length;
-    }
-
-    get lineCount() {
-        return Object.values(this.state.lines).filter((qty) => qty > 0).length;
-    }
-
-    /** Líneas con cantidad que el filtro activo esconde (PRP §9.3): el pie avisa siempre. */
-    get hiddenWithQtyCount() {
-        const visibles = new Set(this.state.visibleProductIds);
-        let n = 0;
-        for (const clave of Object.keys(this.state.lines)) {
-            const productId = parseInt(clave, 10);
-            if (this.state.lines[clave] > 0 && !visibles.has(productId)) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    // ------------------------------------------------------------------
-    // Ventana de render (PRP v2 §5.2, §7.2, F2)
-    // ------------------------------------------------------------------
 
     get renderedProductIds() {
         return this.state.visibleProductIds.slice(0, this.state.renderWindow);
-    }
-
-    get hayMasFilas() {
-        return this.state.visibleProductIds.length > this.state.renderWindow;
     }
 
     get filasRestantes() {
         return Math.max(this.state.visibleProductIds.length - this.state.renderWindow, 0);
     }
 
-    onMostrarMas() {
-        this.state.renderWindow += FILAS_INCREMENTO;
+    get siguientesFilas() {
+        return Math.min(FILAS, this.filasRestantes);
     }
 
-    onVerTodoElCatalogo() {
-        this.state.filters = {
-            ...this.state.filters,
-            text: "", categoryIds: [], facetTagIds: {}, onlyHabitual: false,
-        };
-        this._recomputeVisible();
+    get hayFiltros() {
+        const f = this.state.filters;
+        return Boolean(f.text || f.categoryIds.length || f.onlyHabitual || f.onlyWithQty
+            || f.hideUnavailable || Object.values(f.facetTagIds).some((ids) => ids.length));
     }
 
-    onTextChange(texto) {
-        this.state.filters = { ...this.state.filters, text: texto };
-        this._recomputeVisible();
+    get idsConCantidad() {
+        return Object.keys(this.state.lines).map(Number).filter((id) => this.productsById.has(id));
     }
 
-    onCategoryChange(ids) {
-        this.state.filters = { ...this.state.filters, categoryIds: ids };
-        this._recomputeVisible();
-        this._precargarDisponibilidad();
+    get ocultasConCantidad() {
+        const visibles = new Set(this.state.visibleProductIds);
+        return this.idsConCantidad.filter((id) => !visibles.has(id)).length;
     }
 
-    onFacetChange(facetId, ids) {
-        this.state.filters = {
-            ...this.state.filters,
-            facetTagIds: { ...this.state.filters.facetTagIds, [facetId]: ids },
-        };
-        this._recomputeVisible();
-        this._precargarDisponibilidad();
-    }
+    // --- Semáforo (AC18)
 
-    onToggleChange(clave, valor) {
-        this.state.filters = { ...this.state.filters, [clave]: valor };
-        this._recomputeVisible();
-    }
-
-    /** «Limpiar todo» (PRP §9.3): solo categoría y facetas -lo que genera chips-, no los
-     * conmutadores ni la búsqueda de texto, que el cliente puede querer conservar. */
-    onClearAllFilters() {
-        this.state.filters = { ...this.state.filters, categoryIds: [], facetTagIds: {} };
-        this._recomputeVisible();
-    }
-
-    // ------------------------------------------------------------------
-    // Disponibilidad (PRP §6.2)
-    // ------------------------------------------------------------------
-
-    async _precargarDisponibilidad(idsForzados = null) {
-        if (!this.state.order.semaforo_activo) {
+    /** Pide el color de lo que se ve o está pedido, si no lo tiene ya para esa cantidad. */
+    async _pedirColores() {
+        const { semaforo_activo, pickup_date, return_date } = this.state.order;
+        if (!semaforo_activo || !pickup_date || !return_date) {
             return;
         }
-        if (!(this.state.order.pickup_date && this.state.order.return_date)) {
+        const ids = new Set([...this.renderedProductIds, ...this.idsConCantidad]);
+        const colores = await this.semaforo.pedir(
+            [...ids].map((productId) => ({ productId, qty: this.state.lines[productId] || 0 })));
+        if (!colores) {
             return;
         }
-        let candidatos;
-        if (idsForzados) {
-            candidatos = idsForzados;
-        } else {
-            const enVentana = this.renderedProductIds;
-            const conCantidad = Object.keys(this.state.lines).map((k) => parseInt(k, 10));
-            candidatos = [...new Set([...enVentana, ...conCantidad])];
-        }
-        candidatos = candidatos.filter((id) => !(id in this.state.availability));
-        if (!candidatos.length) {
-            return;
-        }
-        const items = candidatos.map((id) => ({ productId: id, qty: this.state.lines[id] || 0 }));
-        const resultado = await this.service.disponibilidad(items);
-        if (!resultado.ok) {
-            // El semáforo es orientativo (PRP §6.4): un fallo aquí no merece un banner de
-            // error, se deja simplemente sin colorear esas filas.
-            return;
-        }
-        this.state.availability = { ...this.state.availability, ...resultado.colors };
+        this.state.availability = { ...this.state.availability, ...colores };
         if (this.state.filters.hideUnavailable) {
-            // PRP v2 §5.6: sin esto, "ocultar sin disponibilidad" quedaba desfasado hasta
-            // la siguiente interacción -los colores llegaban después del filtrado.
-            this._recomputeVisible();
+            this._filtrar({ conservarVentana: true });
         }
     }
 
-    // ------------------------------------------------------------------
-    // Cabecera: fecha única derivada (D2), sin selector de almacén (D3)
-    // ------------------------------------------------------------------
+    // --- Cabecera y comentario
 
-    formatoFechaCorta(iso) {
-        if (!iso) {
-            return "";
+    /** @returns {Promise<boolean>} si el servidor ha aceptado las fechas */
+    async guardarFechas(header) {
+        this._headerSinGuardar = header;
+        this.state.mensaje = null;
+        const resultado = await this.service.guardar({ header });
+        if (resultado.relevado) {
+            return false;
         }
-        const [y, m, d] = iso.split("-").map(Number);
-        const fecha = new Date(y, m - 1, d);
-        return `${DIAS_CORTOS[fecha.getDay()]} ${String(d).padStart(2, "0")}`;
-    }
-
-    _construirHeader() {
-        const header = { event_date: this.state.eventDateInput || null };
-        if (this.state.ajustando) {
-            header.pickup_date = this.state.pickupInput || null;
-            header.return_date = this.state.returnInput || null;
-        }
-        return header;
-    }
-
-    async _guardarHeaderAhora() {
-        const resultado = await this.service.guardar({ header: this._construirHeader() });
         if (!resultado.ok) {
-            this.state.mensaje = { tipo: "danger", texto: resultado.error };
+            this._avisarError(resultado);
+            return false;
+        }
+        if (this._headerSinGuardar === header) {
+            this._headerSinGuardar = null;
+        }
+        this._aplicarFechas(resultado);
+        this._anotarGuardadas(resultado);
+        return true;
+    }
+
+    _aplicarFechas(resultado) {
+        const antes = this.state.order;
+        this.state.order = resultado.order;
+        this.state.avisosFechas = resultado.date_warnings;
+        if (antes.pickup_date !== resultado.order.pickup_date
+                || antes.return_date !== resultado.order.return_date) {
+            this.semaforo.reiniciar();
+            this.state.availability = {};
+            this._pedirColores();
+        }
+    }
+
+    onNota(texto) {
+        this.state.nota = texto;
+    }
+
+    async onNotaBlur() {
+        const nota = this.state.nota;
+        if (nota === this._notaGuardada) {
             return;
         }
-        this.state.order = resultado.order;
-        this.state.eventDateInput = resultado.order.event_date || "";
-        this.state.avisos = resultado.warnings || [];
-        // Fechas distintas invalidan todo lo que hubiera en caché (PRP §6.2).
-        this.state.availability = {};
-        this._precargarDisponibilidad();
+        const resultado = await this.service.guardar({ customerNote: nota });
+        if (resultado.ok) {
+            this._notaGuardada = nota;
+        } else if (!resultado.relevado) {
+            this._avisarError(resultado);
+        }
     }
 
-    async onEventDateChange(valor) {
-        this.state.eventDateInput = valor;
-        await this._guardarHeaderAhora();
-    }
-
-    onAjustarAbrir() {
-        this.state.pickupInput = this.state.order.pickup_date || "";
-        this.state.returnInput = this.state.order.return_date || "";
-        this.state.ajustando = true;
-    }
-
-    onAjustarCancelar() {
-        this.state.ajustando = false;
-    }
-
-    async onAjustarConfirmar() {
-        await this._guardarHeaderAhora();
-        this.state.ajustando = false;
-    }
-
-    async onUsarFechasAutomaticas() {
-        this.state.ajustando = false;
-        this.state.pickupInput = "";
-        this.state.returnInput = "";
-        await this._guardarHeaderAhora();
-    }
-
-    // ------------------------------------------------------------------
-    // Líneas (PRP §7) — guardado idempotente del cesto completo (PRP v2 §2.2, F1)
-    // ------------------------------------------------------------------
+    // --- Cesto
 
     onQtyChange(productId, qty) {
+        const lines = { ...this.state.lines };
         if (qty > 0) {
-            this.state.lines = { ...this.state.lines, [productId]: qty };
+            lines[productId] = qty;
         } else {
-            const restantes = { ...this.state.lines };
-            delete restantes[productId];
-            this.state.lines = restantes;
+            delete lines[productId];
         }
-
-        this._recalcularTotalesProvisional();
-        this._guardarBorradorLocal();
-        this._scheduleAutosave();
-
+        this._cambiarCesto(lines);
         if (this.state.filters.onlyWithQty) {
-            this._recomputeVisible();
-        }
-        if (this.state.order.semaforo_activo && !(productId in this.state.availability)) {
-            this._precargarDisponibilidad([productId]);
+            this._filtrar({ conservarVentana: true });
+        } else {
+            this._pedirColores();
         }
     }
 
-    /** Estimación optimista mientras se espera la confirmación del servidor (sin
-     * impuestos: reproducir el cálculo de IVA en el navegador no compensa el riesgo de
-     * que discrepe con lo que factura Odoo). */
-    _recalcularTotalesProvisional() {
-        let untaxed = 0;
-        for (const clave of Object.keys(this.state.lines)) {
-            const producto = this._productsById.get(parseInt(clave, 10));
-            if (producto) {
-                untaxed += this.state.lines[clave] * producto.price;
-            }
-        }
-        this.state.totals = { ...this.state.totals, untaxed, provisional: true };
-    }
-
-    _construirLineas() {
-        return Object.entries(this.state.lines)
-            .filter(([, qty]) => qty > 0)
-            .map(([productId, qty]) => ({ product_id: parseInt(productId, 10), qty }));
-    }
-
-    _aplicarResultadoGuardado(resultado) {
-        this.state.totals = { ...resultado.totals, provisional: false };
-        this.state.avisos = resultado.warnings || [];
-
-        const nuevasBoxWarnings = {};
-        for (const aviso of resultado.box_warnings || []) {
-            nuevasBoxWarnings[aviso.product_id] = aviso;
-        }
-        this.state.boxWarnings = nuevasBoxWarnings;
-
-        // El servidor reconcilia el cesto ENTERO en cada llamada, así que su respuesta ya
-        // es autoritativa para toda línea con cantidad -no hace falta fusionar, se
-        // reemplaza (PRP v2 §5.9a: con guardado incremental esto habría sido una
-        // divergencia silenciosa; con el cesto completo es sencillamente el estado real).
-        const nuevasLineas = {};
-        for (const linea of resultado.lines) {
-            nuevasLineas[linea.product_id] = linea.qty;
-        }
-        this.state.lines = nuevasLineas;
-    }
-
-    _scheduleAutosave() {
-        clearTimeout(this._autosaveTimer);
+    _cambiarCesto(lines) {
+        this.state.lines = lines;
+        this._version++;
+        this.borradorLocal.escribir(lines);
         this.state.estadoGuardado = "pendiente";
-        this._autosaveTimer = setTimeout(() => this._autoguardarAhora(), AUTOSAVE_DEBOUNCE_MS);
+        clearTimeout(this._autosaveTimer);
+        this._autosaveTimer = setTimeout(() => this._guardarCesto(), AUTOSAVE_DEBOUNCE_MS);
     }
 
-    async _autoguardarAhora() {
+    _lineasParaEnviar() {
+        return Object.entries(this.state.lines)
+            .map(([productId, qty]) => ({ product_id: Number(productId), qty }));
+    }
+
+    /** Lo que el servidor tiene: con esto se sabe si un importe sigue siendo el bueno. */
+    _anotarGuardadas(resultado) {
+        this.state.guardadas = Object.fromEntries(
+            resultado.lines.map((linea) => [linea.product_id, linea]));
+        this.state.extraLines = resultado.extra_lines;
+        this.state.totals = resultado.totals;
+    }
+
+    /** Guarda el cesto y, si se le pasan, fechas y comentario. Devuelve si ha ido bien. */
+    async _guardarCesto(extra = {}) {
+        clearTimeout(this._autosaveTimer);
+        const version = this._version;
         this.state.estadoGuardado = "guardando";
-        const resultado = await this.service.guardar({ lines: this._construirLineas() });
+        const resultado = await this.service.guardar({ lines: this._lineasParaEnviar(), ...extra });
+        if (resultado.relevado) {
+            return false;
+        }
         if (!resultado.ok) {
             this.state.estadoGuardado = "error";
-            this.state.mensaje = { tipo: "danger", texto: resultado.error };
-            return;
+            this._avisarError(resultado);
+            return false;
         }
-        this._aplicarResultadoGuardado(resultado);
-        this.state.estadoGuardado = "guardado";
-        this._limpiarBorradorLocal();
+        const { lines, alDia } = cestoTrasGuardar(
+            this.state.lines, this._version, version, resultado.lines);
+        this.state.lines = lines;
+        this.state.avisosCesto = resultado.warnings;
+        this._anotarGuardadas(resultado);
+        if (extra.header) {
+            this._headerSinGuardar = null;
+            this._aplicarFechas(resultado);
+        }
+        if (extra.customerNote !== undefined) {
+            this._notaGuardada = extra.customerNote;
+        }
+        this.state.estadoGuardado = alDia ? "guardado" : "pendiente";
+        if (alDia) {
+            this.borradorLocal.borrar();
+        }
+        return true;
+    }
+
+    _guardarTodo() {
+        const extra = { customerNote: this.state.nota };
+        if (this._headerSinGuardar) {
+            extra.header = this._headerSinGuardar;
+        }
+        return this._guardarCesto(extra);
+    }
+
+    _avisarError(resultado) {
+        this.state.mensaje = { tipo: "danger", texto: resultado.error };
+    }
+
+    get avisos() {
+        return [...this.state.avisosFechas, ...this.state.avisosCesto];
     }
 
     get indicadorGuardado() {
-        switch (this.state.estadoGuardado) {
-            case "guardando":
-                return "Guardando…";
-            case "guardado":
-                return "Guardado";
-            case "error":
-                return "Sin guardar: hubo un error. Pulsa «Guardar».";
-            case "pendiente":
-                return "Cambios sin guardar";
-            default:
-                return "";
-        }
+        return {
+            pendiente: "Cambios sin guardar",
+            guardando: "Guardando…",
+            guardado: "Guardado",
+            error: "Sin guardar",
+        }[this.state.estadoGuardado] || "";
     }
 
-    // ------------------------------------------------------------------
-    // Guardar / Enviar / Cancelar (PRP §4.1, §8.2)
-    // ------------------------------------------------------------------
+    // --- Guardar, repasar, enviar y cancelar
 
     async onGuardar() {
-        clearTimeout(this._autosaveTimer);
-        this.state.guardandoManual = true;
         this.state.mensaje = null;
-        await this._autoguardarAhora();
-        if (this.state.estadoGuardado === "guardado") {
-            this.state.mensaje = { tipo: "success", texto: "Guardado." };
-        }
-        this.state.guardandoManual = false;
+        await this._guardarTodo();
     }
 
-    async onEnviar() {
-        clearTimeout(this._autosaveTimer);
-        this.state.enviando = true;
+    /** «Enviar solicitud»: guarda y enseña el repaso. Todavía no envía nada. */
+    async onRepasar() {
         this.state.mensaje = null;
-        const resultado = await this.service.enviar({
-            header: this._construirHeader(),
-            lines: this._construirLineas(),
-            customerNote: this.state.customerNote,
-        });
-        if (!resultado.ok) {
-            this.state.mensaje = { tipo: "danger", texto: resultado.error };
-            this.state.enviando = false;
+        this.state.ocupado = true;
+        const guardado = await this._guardarTodo();
+        this.state.ocupado = false;
+        if (!guardado) {
             return;
         }
-        this._limpiarBorradorLocal();
-        window.location.href = resultado.redirect;
+        if (!this.state.order.event_date) {
+            this._avisarError({ error: "Indica qué día es el evento antes de enviar." });
+        } else if (!this.idsConCantidad.length) {
+            this._avisarError({ error: "Indica alguna cantidad antes de enviar." });
+        } else {
+            this.state.repasando = true;
+            window.scrollTo({ top: 0 });
+        }
+    }
+
+    get articulosRepaso() {
+        return this.idsConCantidad.map((id) => ({
+            id,
+            name: this.productsById.get(id).name,
+            qty: this.state.lines[id],
+            color: this.state.availability[id] || "grey",
+        }));
+    }
+
+    onSeguirEditando() {
+        this.state.repasando = false;
+        this.state.mensaje = null;
+        this.onNotaBlur();
+    }
+
+    async onConfirmarEnvio() {
+        this.state.ocupado = true;
+        this.state.mensaje = null;
+        const resultado = await this.service.enviar({
+            header: this._headerSinGuardar,
+            lines: this._lineasParaEnviar(),
+            customerNote: this.state.nota,
+        });
+        if (!resultado.ok) {
+            this._avisarError(resultado);
+            this.state.ocupado = false;
+            return;
+        }
+        this._salir(resultado.redirect);
     }
 
     async onCancelar() {
         // eslint-disable-next-line no-alert
         if (!window.confirm(
-                "¿Seguro que quieres cancelar esta solicitud? Se perderá lo que hayas montado.")) {
+                "¿Seguro que quieres descartar esta solicitud? Se perderá lo que hayas montado.")) {
             return;
         }
         clearTimeout(this._autosaveTimer);
         const resultado = await this.service.cancelar();
         if (!resultado.ok) {
-            this.state.mensaje = { tipo: "danger", texto: resultado.error };
+            this._avisarError(resultado);
             return;
         }
-        this._limpiarBorradorLocal();
-        window.location.href = "/my/solicitudes";
+        this._salir("/my/solicitudes");
     }
 
-    // ------------------------------------------------------------------
-    // Formato
-    // ------------------------------------------------------------------
+    _salir(url) {
+        clearTimeout(this._autosaveTimer);
+        this.borradorLocal.borrar();
+        this.state.estadoGuardado = null;
+        window.location.href = url;
+    }
+
+    // --- Importes (AC21): siempre los del servidor; «…» mientras no estén al día
 
     formatoMoneda(valor) {
-        const moneda = this.state.order.currency || { symbol: "€", position: "after", decimals: 2 };
-        const numero = (valor || 0).toFixed(moneda.decimals);
-        return moneda.position === "before" ? `${moneda.symbol}${numero}` : `${numero} ${moneda.symbol}`;
+        const { symbol, position, decimals } = this.state.order.currency;
+        const numero = new Intl.NumberFormat("es-ES", {
+            minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+            useGrouping: "always",
+        }).format(valor || 0);
+        return position === "before" ? `${symbol}${numero}` : `${numero} ${symbol}`;
+    }
+
+    importeLinea(productId) {
+        const qty = this.state.lines[productId];
+        const guardada = this.state.guardadas[productId];
+        if (!qty) {
+            return "—";
+        }
+        return guardada?.qty === qty ? this.formatoMoneda(guardada.subtotal) : "…";
+    }
+
+    get importeTotal() {
+        const guardadas = cestoDesdeLineas(Object.values(this.state.guardadas));
+        return mismoCesto(guardadas, this.state.lines)
+            ? this.formatoMoneda(this.state.totals.untaxed) : "…";
     }
 }
 

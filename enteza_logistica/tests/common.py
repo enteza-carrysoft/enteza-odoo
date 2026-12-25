@@ -126,6 +126,12 @@ class LogisticaCommon(TransactionCase):
 
     def _activar_albaranes(self, activo=True):
         grupo = self.env.ref('sale_stock_renting.group_rental_stock_picking')
+        if not activo:
+            # Con «Traslado de alquiler» encendido en Ajustes lo hereda todo usuario interno:
+            # quitárselo a cada uno no lo apaga.
+            # sudo: preparar el escenario de la prueba
+            self.env.ref('base.group_user').sudo().write(
+                {'implied_ids': [Command.unlink(grupo.id)]})
         usuarios = self.env.user | self.user_puesto | self.user_responsable
         for user in usuarios:
             # sudo: preparar el escenario de la prueba

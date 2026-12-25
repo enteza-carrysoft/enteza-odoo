@@ -3,134 +3,147 @@
 import { rpc } from "@web/core/network/rpc";
 
 /**
- * Capa de llamadas al backend del portal (PRP §8.2; PRP v2 §2.2, F1).
+ * Llamadas al servidor (PRP v2 §2.2; spec 011, AC9 y AC18).
  *
- * 🔴 Ya no hay cola de cambios por línea ni bloqueo optimista por `write_date`: el backend
- * reconcilia el CESTO COMPLETO en cada `guardar`/`enviar` (§9 del PRP v2), así que repetir
- * la misma llamada dos veces no duplica nada. Esto elimina la causa raíz de dos de los tres
- * síntomas reportados: el bloqueo que se autoinvalidaba solo (crear una línea podía tocar
- * la cabecera vía `_rental_set_dates` y mover el candado que la propia petición usaba) y la
- * pérdida de cantidades cuando el guardado fallaba a medio camino (`_cambiosPendientes` se
- * vaciaba ANTES de saber si el POST había funcionado).
+ * El servidor reconcilia el cesto completo, así que repetir una llamada no duplica nada. Solo hay
+ * una escritura en vuelo: lo que llega mientras tanto se COMBINA en una sola siguiente (cabecera
+ * con cabecera, el último cesto, el último comentario) y nunca se descarta.
  *
- * Ninguna llamada de este fichero lanza: todas devuelven `{ok: true, ...}` o
- * `{ok: false, error, error_code}`. El componente que llama decide qué hacer con el
- * fallo -nunca hay una promesa rechazada sin atender (PRP v2 §5.5).
+ * Ningún método lanza: devuelven `{ok: true, ...}` o `{ok: false, error, error_code}`.
  */
 const DEBOUNCE_DISPONIBILIDAD_MS = 400;
 const LOTE_DISPONIBILIDAD = 50;
+const ERROR_RED = "No se ha podido conectar con el servidor. Comprueba tu conexión e "
+    + "inténtalo de nuevo.";
+
+/** El último cambio de fechas manda entero: mezclar un ajuste viejo con un evento nuevo, no. */
+export function combinar(anterior, nuevo) {
+    return {
+        header: nuevo.header ?? anterior?.header ?? null,
+        lines: nuevo.lines ?? anterior?.lines ?? null,
+        customer_note: nuevo.customer_note ?? anterior?.customer_note ?? null,
+    };
+}
 
 export class RequestService {
-    constructor(orderId) {
+    constructor(orderId, llamar = rpc) {
         this.orderId = orderId;
-        this._enVuelo = null; // Promise de la escritura en curso, o null.
-        this._pendiente = null; // último `{header, lines, customerNote}` a enviar tras la actual.
-        this._dispDebounceTimer = null;
+        this._llamar = llamar;
+        this._enVuelo = null; // escritura en curso
+        this._siguiente = null; // {payload, promesa} que saldrá cuando termine
+        this._consulta = null; // {items, promesa, resolver, timer} de disponibilidad
     }
 
-    async _rpcSeguro(ruta, params) {
+    async _rpcSeguro(ruta, params = {}) {
         try {
-            const resultado = await rpc(ruta, params);
-            if (resultado && resultado.error) {
+            const resultado = await this._llamar(`/enteza_portal/solicitud/${ruta}`, {
+                order_id: this.orderId, ...params,
+            });
+            if (resultado?.error) {
                 return { ok: false, error: resultado.error, error_code: resultado.error_code };
             }
             return { ok: true, ...resultado };
         } catch (excepcion) {
             console.error(excepcion); // eslint-disable-line no-console
-            return {
-                ok: false,
-                error: "No se ha podido conectar con el servidor. Comprueba tu conexión e "
-                    + "inténtalo de nuevo.",
-                error_code: 'red',
-            };
+            return { ok: false, error: ERROR_RED, error_code: "red" };
         }
     }
 
     catalogo() {
-        return this._rpcSeguro("/enteza_portal/solicitud/catalogo", { order_id: this.orderId });
-    }
-
-    /**
-     * Guarda el cesto completo. Serializa las escrituras: si ya hay una en vuelo, la
-     * siguiente no se dispara en paralelo -se coalesce con la más reciente y se envía en
-     * cuanto la anterior termine, así nunca hay dos escrituras compitiendo por reconciliar
-     * el mismo pedido a la vez.
-     */
-    async guardar({ header = null, lines = null, customerNote = null } = {}) {
-        const payload = { header, lines, customer_note: customerNote };
-        if (this._enVuelo) {
-            this._pendiente = payload;
-            return this._enVuelo.then(() => this._enVuelo);
-        }
-        return this._ejecutarGuardado(payload);
-    }
-
-    async _ejecutarGuardado(payload) {
-        this._enVuelo = this._rpcSeguro("/enteza_portal/solicitud/guardar", {
-            order_id: this.orderId,
-            header: payload.header,
-            lines: payload.lines,
-            customer_note: payload.customer_note,
-        });
-        const resultado = await this._enVuelo;
-        this._enVuelo = null;
-        if (this._pendiente) {
-            const siguiente = this._pendiente;
-            this._pendiente = null;
-            return this._ejecutarGuardado(siguiente);
-        }
-        return resultado;
-    }
-
-    guardadoPendiente() {
-        return Boolean(this._enVuelo || this._pendiente);
-    }
-
-    enviar({ header = null, lines = null, customerNote = null } = {}) {
-        return this._rpcSeguro("/enteza_portal/solicitud/enviar", {
-            order_id: this.orderId,
-            header,
-            lines,
-            customer_note: customerNote,
-        });
+        return this._rpcSeguro("catalogo");
     }
 
     cancelar() {
-        return this._rpcSeguro("/enteza_portal/solicitud/cancelar", { order_id: this.orderId });
+        return this._rpcSeguro("cancelar");
+    }
+
+    guardar({ header, lines, customerNote } = {}) {
+        const payload = combinar(null, { header, lines, customer_note: customerNote });
+        if (!this._enVuelo) {
+            return this._escribir("guardar", payload);
+        }
+        if (this._siguiente) {
+            this._siguiente.payload = combinar(this._siguiente.payload, payload);
+        } else {
+            const siguiente = { payload };
+            siguiente.promesa = this._enVuelo.then(() => {
+                if (this._siguiente !== siguiente) {
+                    return siguiente.relevo; // lo ha recogido un envío
+                }
+                this._siguiente = null;
+                return this._escribir("guardar", siguiente.payload);
+            });
+            this._siguiente = siguiente;
+        }
+        return this._siguiente.promesa;
+    }
+
+    /** Espera a la escritura en curso y se lleva lo que estuviera pendiente. */
+    async enviar({ header, lines, customerNote } = {}) {
+        let payload = combinar(null, { header, lines, customer_note: customerNote });
+        const pendiente = this._siguiente;
+        let relevar = () => {};
+        if (pendiente) {
+            payload = combinar(pendiente.payload, payload);
+            pendiente.relevo = new Promise((resolve) => (relevar = resolve));
+            this._siguiente = null;
+        }
+        while (this._enVuelo) {
+            await this._enVuelo;
+        }
+        const resultado = await this._escribir("enviar", payload);
+        relevar({ ok: false, relevado: true, error: resultado.error });
+        return resultado;
+    }
+
+    _escribir(ruta, payload) {
+        const llamada = this._rpcSeguro(ruta, payload).then((resultado) => {
+            if (this._enVuelo === llamada) {
+                this._enVuelo = null;
+            }
+            return resultado;
+        });
+        this._enVuelo = llamada;
+        return llamada;
     }
 
     /**
-     * Disponibilidad por lotes (PRP §6.2), con *debounce* de 400 ms: un cambio de filtro no
-     * dispara varios lotes seguidos sin pausa. `items` es `[{productId, qty}]` -la cantidad
-     * tecleada, no la de base de datos: con guardado diferido puede no estar escrita
-     * todavía (PRP v2 §9).
+     * Semáforo. Las peticiones seguidas se acumulan en una sola consulta y todas reciben el
+     * resultado: cambiar de filtro o de fila no deja a nadie sin respuesta.
+     *
+     * @param {Array} items `[{productId, qty}]`, con la cantidad que hay en pantalla
      */
     disponibilidad(items) {
-        clearTimeout(this._dispDebounceTimer);
-        return new Promise((resolve) => {
-            this._dispDebounceTimer = setTimeout(async () => {
-                resolve(await this._disponibilidadAhora(items));
-            }, DEBOUNCE_DISPONIBILIDAD_MS);
-        });
+        if (!this._consulta) {
+            const consulta = { items: new Map() };
+            consulta.promesa = new Promise((resolve) => (consulta.resolver = resolve));
+            this._consulta = consulta;
+        }
+        const consulta = this._consulta;
+        for (const { productId, qty } of items) {
+            consulta.items.set(productId, qty);
+        }
+        clearTimeout(consulta.timer);
+        consulta.timer = setTimeout(async () => {
+            this._consulta = null;
+            consulta.resolver(await this._consultar(consulta.items));
+        }, DEBOUNCE_DISPONIBILIDAD_MS);
+        return consulta.promesa;
     }
 
-    async _disponibilidadAhora(items) {
-        if (!items.length) {
-            return { ok: true, colors: {} };
-        }
-        const colores = {};
+    async _consultar(pedidos) {
+        const items = [...pedidos].map(([product_id, qty]) => ({ product_id, qty }));
+        const colors = {};
         for (let i = 0; i < items.length; i += LOTE_DISPONIBILIDAD) {
-            const lote = items.slice(i, i + LOTE_DISPONIBILIDAD).map(
-                ({ productId, qty }) => ({ product_id: productId, qty }));
-            const resultado = await this._rpcSeguro(
-                "/enteza_portal/solicitud/disponibilidad",
-                { order_id: this.orderId, items: lote },
-            );
+            const resultado = await this._rpcSeguro("disponibilidad", {
+                items: items.slice(i, i + LOTE_DISPONIBILIDAD),
+            });
             if (!resultado.ok) {
                 return resultado;
             }
-            Object.assign(colores, resultado.colors);
+            Object.assign(colors, resultado.colors);
         }
-        return { ok: true, colors: colores };
+        // `pedidos` dice con qué cantidad se calculó cada color.
+        return { ok: true, colors, pedidos };
     }
 }

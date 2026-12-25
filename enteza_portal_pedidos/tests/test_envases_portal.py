@@ -1,4 +1,4 @@
-"""Envases en el portal (spec 005, AC15; spec 006: solo avisan, no bloquean). Escritas SIN ejecutar: ver README del módulo."""
+"""Envases en el portal (spec 005, AC15; spec 006: solo avisan, no bloquean)."""
 from odoo import Command
 from odoo.tests.common import TransactionCase, tagged
 
@@ -81,7 +81,7 @@ class TestEnvasesPortal(TransactionCase):
         antiguo.product_tmpl_id.uom_ids = [Command.set([self.envase_25.id])]
 
         omitidas, avisos = [], []
-        nueva = origen.action_enteza_portal_repetir(omitidas, avisos)
+        nueva = origen.action_enteza_portal_repetir(self.partner, omitidas, avisos)
         lineas = nueva.order_line.filtered('product_id')
         self.assertEqual(lineas.product_id, self.barco | antiguo)
         self.assertEqual(sorted(lineas.mapped('product_uom_qty')), [30, 50])

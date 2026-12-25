@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- noupdate: renombrarlos o archivarlos se respeta al actualizar. -->
+    <data noupdate="1">
+        <record id="tipo_evento_boda" model="enteza.tipo.evento">
+            <field name="name">Boda</field>
+            <field name="sequence">10</field>
+        </record>
+        <record id="tipo_evento_comunion" model="enteza.tipo.evento">
+            <field name="name">Comunión</field>
+            <field name="sequence">20</field>
+        </record>
+        <record id="tipo_evento_bautizo" model="enteza.tipo.evento">
+            <field name="name">Bautizo</field>
+            <field name="sequence">30</field>
+        </record>
+        <record id="tipo_evento_empresa" model="enteza.tipo.evento">
+            <field name="name">Empresa</field>
+            <field name="sequence">40</field>
+        </record>
+    </data>
+</odoo>

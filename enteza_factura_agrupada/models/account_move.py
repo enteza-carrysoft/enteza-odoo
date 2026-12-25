@@ -70,6 +70,19 @@ class AccountMove(models.Model):
         )
         return pedidos if len(pedidos) == 1 else pedidos.browse()
 
+    def enteza_lugar_evento(self):
+        """Nombre y localidad del lugar, solo si TODOS los alquileres de la factura lo comparten.
+
+        Un pedido sin lugar, o dos lugares distintos, devuelven vacío y la factura sale como
+        siempre. No se imprime dirección ni contacto: es un documento del cliente.
+        """
+        self.ensure_one()
+        pedidos = self.invoice_line_ids.sale_line_ids.order_id.filtered('is_rental_order')
+        lugares = [pedido._enteza_lugar_evento() for pedido in pedidos]
+        if not lugares or not all(lugares) or len({lugar.id for lugar in lugares}) != 1:
+            return False
+        return lugares[0].display_name
+
     def enteza_periodo_alquiler(self):
         """Periodo de alquiler como fechas SIN hora: `(desde, hasta)` o `(False, False)`.
 

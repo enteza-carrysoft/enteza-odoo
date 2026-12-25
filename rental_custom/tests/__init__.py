@@ -5,3 +5,8 @@ from . import test_sale_order_missing_import
 from . import test_faltas_desde_pedido
 from . import test_faltas_buscador
 from . import test_envases
+from . import test_lugar
+from . import test_lugar_seguridad
+from . import test_evento_pedido
+from . import test_evento_avisos
+from . import test_lugar_traspaso

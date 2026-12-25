@@ -13,6 +13,9 @@ class TestAlbaranesPrestamo(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Aprobar y devolver exigen ser responsable, también al usuario de sistema.
+        cls.env.user.group_ids += cls.env.ref(
+            'enteza_prestamo_intercompania.group_prestamo_responsable')
 
         cls.receptora = cls.env.company
         cls.prestamista = cls.env['res.company'].create({'name': 'Prestamista Test'})
@@ -62,7 +65,7 @@ class TestAlbaranesPrestamo(TransactionCase):
     def _validar(self, albaran):
         for movimiento in albaran.move_ids:
             movimiento.quantity = movimiento.product_uom_qty
-        albaran.picked = True
+        albaran.move_ids.picked = True
         albaran._action_done()
 
     # ------------------------------------------------------------------
@@ -94,6 +97,22 @@ class TestAlbaranesPrestamo(TransactionCase):
 
         # Segunda llamada: no se crea otro.
         self.assertEqual(self.almacen_src._enteza_tipo_prestamo(True), salida)
+
+    def test_reinstalar_no_duplica_la_numeracion(self):
+        """Sin el enlace del almacén se reutiliza el tipo que ya existe, y no numera de cero."""
+        self._dar_stock(100, self.almacen_src)
+        primero = self._prestamo(15)
+        primero.action_aprobar()
+        almacenes = self.almacen_src | self.almacen_dest
+        almacenes.write({'enteza_loan_out_type_id': False, 'enteza_loan_in_type_id': False})
+
+        segundo = self._prestamo(10)
+        segundo.action_aprobar()
+
+        self.assertEqual(segundo.picking_out_id.picking_type_id,
+                         primero.picking_out_id.picking_type_id)
+        self.assertNotEqual(segundo.picking_out_id.name, primero.picking_out_id.name)
+        self.assertNotEqual(segundo.picking_in_id.name, primero.picking_in_id.name)
 
     # ------------------------------------------------------------------
     # Aprobar genera el doble albarán
@@ -175,7 +194,7 @@ class TestAlbaranesPrestamo(TransactionCase):
         salida = prestamo.picking_out_id
 
         salida.move_ids.quantity = 6
-        salida.picked = True
+        salida.move_ids.picked = True
         salida._action_done()
 
         self.assertEqual(prestamo.state, 'in_transit')

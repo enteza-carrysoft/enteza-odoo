@@ -18,6 +18,11 @@ class TestCancelacionPrestamo(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Aprobar y devolver exigen ser responsable, también al usuario de sistema.
+        cls.env.user.group_ids += cls.env.ref(
+            'enteza_prestamo_intercompania.group_prestamo_responsable')
+        # La base puede traer préstamos reales: no son de estas pruebas.
+        cls.previos = cls.env['enteza.stock.loan'].search([])
 
         cls.propia = cls.env.company
         cls.otra = cls.env['res.company'].create({'name': 'Prestamista Test'})
@@ -43,6 +48,9 @@ class TestCancelacionPrestamo(TransactionCase):
         cls.desde = Datetime.now() + timedelta(days=10)
         cls.hasta = Datetime.now() + timedelta(days=12)
 
+    def _prestamos(self):
+        return self.env['enteza.stock.loan'].search([('id', 'not in', self.previos.ids)])
+
     def _dar_stock(self, cantidad, almacen, producto=None):
         quant = self.env['stock.quant'].with_company(almacen.company_id).create({
             'product_id': (producto or self.producto).id,
@@ -55,6 +63,7 @@ class TestCancelacionPrestamo(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': self.desde,
+            'event_date': self.desde.date(),
             'rental_return_date': self.hasta,
             'order_line': [Command.create({
                 'product_id': (producto or self.producto).id,
@@ -87,7 +96,7 @@ class TestCancelacionPrestamo(TransactionCase):
     def test_cancelar_el_unico_pedido_cancela_el_prestamo(self):
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         self.assertEqual(prestamo.state, 'reserved')
         self.assertEqual(self._libre_en_prestamista(), 85)
 
@@ -102,7 +111,7 @@ class TestCancelacionPrestamo(TransactionCase):
         self._escenario()
         primero = self._confirmar(95)
         segundo = self._confirmar(10, producto=self.producto_b)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         self.assertEqual(len(prestamo.line_ids), 2)
 
         primero._action_cancel()
@@ -120,7 +129,7 @@ class TestCancelacionPrestamo(TransactionCase):
         self._escenario()
         primero = self._confirmar(95)
         self._confirmar(10, producto=self.producto_b)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         salida = prestamo.picking_out_id
         self.assertEqual(len(salida.move_ids), 2)
@@ -135,7 +144,7 @@ class TestCancelacionPrestamo(TransactionCase):
     def test_cancelar_todo_con_el_prestamo_aprobado_cancela_los_albaranes(self):
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         albaranes = prestamo.picking_out_id | prestamo.picking_in_id
 
@@ -156,12 +165,12 @@ class TestCancelacionPrestamo(TransactionCase):
         """
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         salida = prestamo.picking_out_id
         for movimiento in salida.move_ids:
             movimiento.quantity = movimiento.product_uom_qty
-        salida.picked = True
+        salida.move_ids.picked = True
         salida._action_done()
         self.assertEqual(prestamo.state, 'in_transit')
 
@@ -179,7 +188,7 @@ class TestCancelacionPrestamo(TransactionCase):
     def test_reducir_la_cantidad_libera_la_parte_proporcional(self):
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         self.assertEqual(prestamo.line_ids.qty_reserved, 15)
 
         pedido.order_line.product_uom_qty = 90
@@ -190,7 +199,7 @@ class TestCancelacionPrestamo(TransactionCase):
     def test_reducir_por_debajo_de_lo_prestado_cancela_el_prestamo(self):
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
 
         pedido.order_line.product_uom_qty = 80
 
@@ -201,7 +210,7 @@ class TestCancelacionPrestamo(TransactionCase):
         """Ampliar necesita volver a pasar por el diálogo, y eso todavía no está."""
         self._escenario()
         pedido = self._confirmar(95)
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
 
         pedido.order_line.product_uom_qty = 120
 

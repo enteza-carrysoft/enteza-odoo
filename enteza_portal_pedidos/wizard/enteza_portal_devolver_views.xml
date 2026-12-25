@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="enteza_portal_devolver_view_form" model="ir.ui.view">
+        <field name="name">enteza.portal.devolver.form</field>
+        <field name="model">enteza.portal.devolver</field>
+        <field name="arch" type="xml">
+            <form string="Devolver al cliente">
+                <p>
+                    El cliente podrá editar la solicitud otra vez y volver a enviarla. Lo que
+                    escribas aquí lo verá en la conversación y en el correo.
+                </p>
+                <group>
+                    <field name="order_id" invisible="1"/>
+                    <field name="motivo" placeholder="Por ejemplo: faltan las mesas para 200 personas."/>
+                </group>
+                <footer>
+                    <button name="action_devolver" type="object" class="btn-primary"
+                            string="Devolver al cliente" data-hotkey="q"/>
+                    <button special="cancel" class="btn-secondary" string="Cancelar"
+                            data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

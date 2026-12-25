@@ -1,0 +1,102 @@
+{
+  "spec_id": "014-datos-evento-lugares",
+  "title": "Datos del evento en el pedido de alquiler y catálogo de lugares",
+  "mode": "create",
+  "phase": "VERIFY",
+  "created_at": "2026-12-25T14:41:41.999Z",
+  "clarify": {
+    "licensed": "enterprise",
+    "target_version": "19.0",
+    "security": {
+      "groups": "comercial (sales_team.group_sale_salesman) y responsable de ventas; sin grupos nuevos",
+      "acl": "usuarios internos leen lugares y tipos; comercial crea y edita lugares; solo el responsable archiva lugares, borra los no usados y mantiene tipos de evento; portal sin acceso",
+      "record_rules": "ninguna: catálogo común a las dos compañías",
+      "sudo": "ninguno",
+      "public_routes": "ninguna"
+    },
+    "translations": [],
+    "at": "2026-12-25T14:43:03.121Z"
+  },
+  "modules": [
+    "rental_custom",
+    "enteza_calendario_eventos",
+    "enteza_panel_eventos",
+    "enteza_factura_agrupada",
+    "enteza_logistica",
+    "enteza_prestamo_intercompania",
+    "enteza_venta_intercompania"
+  ],
+  "approvals": {
+    "READ_SPEC": {
+      "at": "2026-12-25T15:11:15.328Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "96b0f5927fb203aca01092621fafef521c859e046839b5745fae67c8211e8672",
+      "spec_hash": "8e64eebec8830b5f3e60961e13d6e6de243ddc87ff6139d83b07ea9bfb401c30"
+    },
+    "ARCHITECTURE": {
+      "at": "2026-12-25T16:05:15.882Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "397f49e5c3426a70280c71381a718461c18095e3b07cdd888d246c7406692c5d",
+      "spec_hash": "8e64eebec8830b5f3e60961e13d6e6de243ddc87ff6139d83b07ea9bfb401c30",
+      "test_plan_skeleton": "217aba7c0ed27cf7f7da7feef036b774fb1523ff660143cb3f7da106b168e1d3"
+    }
+  },
+  "failures": 2,
+  "consecutive_failures": 2,
+  "iterations": 3,
+  "require_diagnosis": false,
+  "checkpoints": [
+    "cp-my36m3x5",
+    "cp-my3ck8o7"
+  ],
+  "active_checkpoint": "cp-my3ck8o7",
+  "verdict": {
+    "result": "FAILED",
+    "at": "2026-12-25T19:36:09.349Z",
+    "reason": "QA: 14 AC pass. AC6 (lectura sin campos como portal falla por stock_reference_ids nativo), AC17 (sin pedido congelado en la simulación), AC18 (sin aplicar con ampliación), AC20 (sin evidencia de validadores). AC11 y AC12 además requieren pantalla."
+  },
+  "history": [
+    {
+      "phase": "CLARIFY",
+      "at": "2026-12-25T14:41:41.999Z"
+    },
+    {
+      "phase": "READ_SPEC",
+      "at": "2026-12-25T14:43:03.294Z"
+    },
+    {
+      "phase": "ARCHITECTURE",
+      "at": "2026-12-25T15:11:15.328Z"
+    },
+    {
+      "phase": "WRITE_CODE",
+      "at": "2026-12-25T16:05:15.884Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T16:17:06.919Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T16:34:34.895Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T19:25:29.372Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T19:36:09.355Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T19:48:45.116Z"
+    }
+  ],
+  "updated_at": "2026-12-25T19:48:45.116Z",
+  "spec_loaded": "2026-12-25T14:43:03.922Z"
+}

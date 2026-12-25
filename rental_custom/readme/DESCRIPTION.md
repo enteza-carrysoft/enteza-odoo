@@ -59,3 +59,11 @@ de la **unidad suelta**; el módulo no toca el cálculo de precios.
 Qué NO cambia: el precio (por unidad suelta), la venta normal, los pedidos de faltas, los
 artículos sin envase y las líneas ya existentes (el naranja se calcula también para ellas;
 la unidad base sí se valida al guardar).
+
+## Lugares y datos del evento (desde la `19.0.1.23.0`)
+
+Catálogo de **lugares de evento**, independiente de clientes y contactos y común a las dos
+compañías, y en el pedido de alquiler: lugar, tipo de evento, hora del evento (14:00 por
+defecto), hora de entrega y hora de recogida. El pedido avisa (sin bloquear) si una hora queda
+fuera de la franja del lugar o si se entrega con más antelación de la que el lugar admite. Con
+lugar, el parte de recogida y devolución lo muestra en vez de la dirección de envío.

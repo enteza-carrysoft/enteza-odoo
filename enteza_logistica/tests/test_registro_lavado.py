@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo.exceptions import UserError
 from odoo.fields import Datetime
 from odoo.tests import tagged
@@ -43,7 +45,8 @@ class TestRegistroLavado(LogisticaCommon):
         self.assertEqual(registro.warehouse_id, self.almacen)
         self.assertEqual(registro.nave_id, self.nave)
         self.assertEqual(registro.tipo_lavado, 'lavado')
-        self.assertEqual(registro.fecha_devolucion, move.date)
+        # Se escriben con dos lecturas del reloj: pueden caer en segundos distintos.
+        self.assertAlmostEqual(registro.fecha_devolucion, move.date, delta=timedelta(seconds=5))
         self.assertGreaterEqual(registro.fecha_liberacion, registro.fecha_devolucion)
 
     def test_segundo_action_done_no_duplica(self):
@@ -67,6 +70,9 @@ class TestRegistroLavado(LogisticaCommon):
     def test_grupo_desactivado_qty_returned_no_crea_registros(self):
         """AC8: sin albaranes, `_move_qty` crea movimientos sin albarán y ningún registro."""
         self._activar_albaranes(False)
+        # El pedido de `setUp` pudo confirmarse con albaranes: se usa uno sin ellos.
+        self.linea = self._pedido(
+            100, self._ahora_mas(days=-3), self._ahora_mas(days=-1)).order_line
         self.linea.write({'qty_returned': 10})
         movimientos = self.env['stock.move'].search([('sale_line_id', '=', self.linea.id)])
         self.assertTrue(movimientos)

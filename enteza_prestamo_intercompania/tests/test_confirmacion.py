@@ -20,6 +20,11 @@ class TestConfirmacionConPrestamo(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Aprobar y devolver exigen ser responsable, también al usuario de sistema.
+        cls.env.user.group_ids += cls.env.ref(
+            'enteza_prestamo_intercompania.group_prestamo_responsable')
+        # La base puede traer préstamos reales: no son de estas pruebas.
+        cls.previos = cls.env['enteza.stock.loan'].search([])
 
         cls.propia = cls.env.company
         cls.otra = cls.env['res.company'].create({'name': 'Prestamista Test'})
@@ -51,6 +56,9 @@ class TestConfirmacionConPrestamo(TransactionCase):
         cls.desde = Datetime.now() + timedelta(days=10)
         cls.hasta = Datetime.now() + timedelta(days=12)
 
+    def _prestamos(self):
+        return self.env['enteza.stock.loan'].search([('id', 'not in', self.previos.ids)])
+
     def _dar_stock(self, cantidad, almacen, producto=None):
         quant = self.env['stock.quant'].with_company(almacen.company_id).create({
             'product_id': (producto or self.producto).id,
@@ -63,6 +71,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         return self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': desde or self.desde,
+            'event_date': (desde or self.desde).date(),
             'rental_return_date': hasta or self.hasta,
             'order_line': [Command.create({
                 'product_id': (producto or self.producto).id,
@@ -178,7 +187,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._abrir_dialogo(pedido).action_cancelar()
 
         self.assertEqual(pedido.state, 'draft')
-        self.assertFalse(self.env['enteza.stock.loan'].search([]))
+        self.assertFalse(self._prestamos())
 
     # ------------------------------------------------------------------
     # Prueba 9ter: la propuesta caduca
@@ -201,6 +210,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
             'company_id': self.otra.id,
             'warehouse_id': self.almacen_otra.id,
             'rental_start_date': self.desde,
+            'event_date': self.desde.date(),
             'rental_return_date': self.hasta,
             'order_line': [Command.create({
                 'product_id': self.producto.id,
@@ -232,7 +242,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         asistente.action_confirmar()
 
         self.assertEqual(pedido.state, 'sale')
-        self.assertFalse(self.env['enteza.stock.loan'].search([]))
+        self.assertFalse(self._prestamos())
         # El déficit sigue a la vista en la línea: es lo único que impide perderlo de vista.
         pedido.order_line.invalidate_recordset(['enteza_falta'])
         self.assertEqual(pedido.order_line.enteza_falta, 15)
@@ -255,7 +265,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         segundo = self._pedido(10, producto=self.producto_b)
         self._confirmar_con_prestamo(segundo)
 
-        prestamos = self.env['enteza.stock.loan'].search([])
+        prestamos = self._prestamos()
         self.assertEqual(len(prestamos), 1, 'Los dos pedidos comparten viaje')
         self.assertEqual(len(prestamos.line_ids), 2)
         self.assertEqual(prestamos.origin_order_ids, primero | segundo)
@@ -284,7 +294,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         )
         self._confirmar_con_prestamo(un_dia_despues)
 
-        prestamos = self.env['enteza.stock.loan'].search([])
+        prestamos = self._prestamos()
         self.assertEqual(len(prestamos), 1, 'Un día de diferencia sigue siendo el mismo porte')
 
     def test_fechas_de_traslado_distintas_son_viajes_distintos(self):
@@ -303,7 +313,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         )
         self._confirmar_con_prestamo(semana_siguiente)
 
-        prestamos = self.env['enteza.stock.loan'].search([])
+        prestamos = self._prestamos()
         self.assertEqual(len(prestamos), 2)
         self.assertEqual(len(set(prestamos.mapped('date_transfer'))), 2)
 
@@ -314,14 +324,14 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._dar_stock(50, self.almacen_otra, self.producto_b)
 
         self._confirmar_con_prestamo(self._pedido(95))
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         self.assertEqual(prestamo.state, 'approved')
         self.assertFalse(prestamo.tiene_pendiente_aprobacion)
 
         self._confirmar_con_prestamo(self._pedido(10, producto=self.producto_b))
 
-        self.assertEqual(len(self.env['enteza.stock.loan'].search([])), 1)
+        self.assertEqual(len(self._prestamos()), 1)
         self.assertEqual(prestamo.state, 'approved', 'No se reabre lo ya aprobado')
         self.assertTrue(prestamo.tiene_pendiente_aprobacion)
 
@@ -343,7 +353,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._dar_stock(50, self.almacen_otra, self.producto_b)
 
         self._confirmar_con_prestamo(self._pedido(95))
-        self.env['enteza.stock.loan'].search([]).action_aprobar()
+        self._prestamos().action_aprobar()
         self._confirmar_con_prestamo(self._pedido(10, producto=self.producto_b))
 
         motor = self.env['enteza.disponibilidad'].sudo()
@@ -359,7 +369,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._dar_stock(50, self.almacen_otra, self.producto_b)
 
         self._confirmar_con_prestamo(self._pedido(95))
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         # El responsable recorta a mano lo que autoriza de la primera línea.
         primera = prestamo.line_ids
@@ -377,7 +387,7 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         self._confirmar_con_prestamo(self._pedido(95))
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
 
         with self.assertRaises(UserError):
@@ -390,13 +400,13 @@ class TestConfirmacionConPrestamo(TransactionCase):
         self._dar_stock(50, self.almacen_otra, self.producto_b)
 
         self._confirmar_con_prestamo(self._pedido(95))
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         prestamo.state = 'in_transit'
 
         self._confirmar_con_prestamo(self._pedido(10, producto=self.producto_b))
 
-        prestamos = self.env['enteza.stock.loan'].search([])
+        prestamos = self._prestamos()
         self.assertEqual(len(prestamos), 2, 'El material nuevo necesita un viaje nuevo')
 
     # ------------------------------------------------------------------

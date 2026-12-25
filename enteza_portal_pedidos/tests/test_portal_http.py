@@ -1,4 +1,4 @@
-"""Acceso HTTP del portal (PRP §8.1, §8.2, §15). No ejecutados: ver README del módulo.
+"""Acceso HTTP del portal (PRP §8.1, §8.2, §15; spec 011, AC3 y AC17).
 
 `HttpCase` en vez de `TransactionCase`: lo que se comprueba aquí es la comprobación de
 propiedad del controlador (`controllers/common.py`), no la lógica del modelo -esa ya está
@@ -6,7 +6,10 @@ cubierta en `test_submit_flow.py` y compañía.
 """
 import json
 
+from odoo import http
 from odoo.tests.common import HttpCase, new_test_user, tagged
+
+from .common import dia
 
 
 @tagged('post_install', '-at_install')
@@ -95,3 +98,73 @@ class TestPortalHttp(HttpCase):
         self.authenticate('enteza_test_cliente_a', 'enteza_test_cliente_a')
         respuesta = self.url_open('/my/solicitudes')
         self.assertEqual(respuesta.status_code, 200)
+
+    def test_pedido_normal_no_se_abre_por_aqui(self):
+        """Un pedido que no es del portal (`none`), aunque sea del cliente (AC3)."""
+        pedido = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        self.authenticate('enteza_test_cliente_a', 'enteza_test_cliente_a')
+        for ruta in ('catalogo', 'guardar', 'enviar', 'cancelar', 'disponibilidad'):
+            with self.subTest(ruta=ruta):
+                respuesta = self._jsonrpc(
+                    '/enteza_portal/solicitud/%s' % ruta, {'order_id': pedido.id})
+                self.assertEqual(
+                    respuesta.json()['result'].get('error_code'), 'no_encontrado')
+        pagina = self.url_open('/my/solicitud/%d/resumen' % pedido.id)
+        self.assertNotIn('Datos del evento', pagina.text)
+
+    def test_recorrido_del_cliente(self):
+        """Crear, guardar, enviar y ver el resumen, todo por HTTP con el usuario del portal."""
+        familia = self.env['product.category'].create({'name': 'Familia sillas (test)'})
+        otra = self.env['product.category'].create({'name': 'Familia mesas (test)'})
+        producto = self.env['product.product'].create({
+            'name': 'Silla HTTP (test)', 'type': 'consu', 'rent_ok': True, 'categ_id': familia.id})
+        mesa = self.env['product.product'].create({
+            'name': 'Mesa HTTP (test)', 'type': 'consu', 'rent_ok': True, 'categ_id': otra.id})
+        self.authenticate('enteza_test_cliente_a', 'enteza_test_cliente_a')
+        # Un GET no crea nada: lleva a la lista.
+        dominio = [('partner_id', '=', self.partner_a.id)]
+        respuesta = self.url_open('/my/solicitud/nueva', allow_redirects=False)
+        self.assertTrue(respuesta.headers['Location'].endswith('/my/solicitudes'))
+        self.assertFalse(self.env['sale.order'].search_count(dominio))
+        respuesta = self.url_open(
+            '/my/solicitud/nueva', data={'csrf_token': http.Request.csrf_token(self)})
+        self.assertEqual(respuesta.status_code, 200)
+        pedido = self.env['sale.order'].search([
+            ('partner_id', '=', self.partner_a.id), ('enteza_portal_state', '=', 'composing')])
+        self.assertEqual(len(pedido), 1)
+        params = {
+            'order_id': pedido.id, 'header': {'event_date': dia(60)},
+            'lines': [{'product_id': producto.id, 'qty': 1200},
+                      {'product_id': mesa.id, 'qty': 2}]}
+        guardado = self._jsonrpc('/enteza_portal/solicitud/guardar', params).json()['result']
+        self.assertNotIn('error', guardado)
+        enviado = self._jsonrpc('/enteza_portal/solicitud/enviar', params).json()['result']
+        self.assertNotIn('error', enviado)
+        resumen = self.url_open(enviado['redirect']).text
+        self.assertIn('Silla HTTP (test)', resumen)
+        self.assertIn('1.200', resumen)
+        self.assertNotIn('Importe', resumen)
+        self.assertIn('id="enteza_familia"', resumen)
+        self.assertIn('data-familia="%d"' % familia.id, resumen)
+        self.assertIn('data-familia="%d"' % otra.id, resumen)
+
+        pedido.invalidate_recordset()
+        pedido.action_enteza_portal_tomar()
+        pedido.order_line.filtered(
+            lambda linea: linea.product_id == producto).product_uom_qty = 1000
+        pedido.action_enteza_portal_marcar_contrapropuesta()
+        resumen = self.url_open(enviado['redirect']).text
+        self.assertIn('Te proponemos', resumen)
+        self.assertLess(resumen.index('Te proponemos'), resumen.index('Datos del evento'))
+        self.assertIn('Tienes una propuesta', self.url_open('/my/solicitudes').text)
+
+    def test_un_error_no_deja_nada_a_medias(self):
+        """El endpoint atrapa el error, así que tiene que deshacer lo que ya había escrito."""
+        pedido = self.env['sale.order']._enteza_portal_get_or_create(self.partner_a)
+        self.authenticate('enteza_test_cliente_a', 'enteza_test_cliente_a')
+        resultado = self._jsonrpc('/enteza_portal/solicitud/guardar', {
+            'order_id': pedido.id, 'header': {'event_date': dia(60)},
+            'lines': [{'product_id': 'x', 'qty': 1}]}).json()['result']
+        self.assertEqual(resultado['error_code'], 'validacion')
+        pedido.invalidate_recordset()
+        self.assertFalse(pedido.event_date)

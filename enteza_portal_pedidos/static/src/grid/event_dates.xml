@@ -1,0 +1,42 @@
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_pedidos.EventDates">
+        <div class="enteza_header row gy-2 align-items-end my-2">
+            <div class="col-auto">
+                <label class="form-label small mb-0" for="enteza_event_date">¿Qué día es el evento?</label>
+                <input type="date" class="form-control form-control-sm" id="enteza_event_date"
+                       t-att-value="props.order.event_date || ''"
+                       t-att-disabled="props.disabled" t-on-change="onEvento"/>
+            </div>
+            <div t-if="props.order.event_date and !state.ajustando" class="col-12 col-md-auto small">
+                Te lo llevamos el <strong t-esc="fechaCorta(props.order.pickup_date)"/>
+                y lo recogemos el <strong t-esc="fechaCorta(props.order.return_date)"/>.
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                        t-on-click="onAjustar">Cambiar estas fechas</button>
+                <button t-if="props.order.fechas_manuales" type="button"
+                        class="btn btn-link btn-sm p-0 ms-2 align-baseline"
+                        t-on-click="onAutomaticas">Usar las automáticas</button>
+            </div>
+            <t t-if="state.ajustando">
+                <div class="col-auto">
+                    <label class="form-label small mb-0" for="enteza_pickup">Entrega</label>
+                    <input type="date" class="form-control form-control-sm" id="enteza_pickup"
+                           t-model="state.pickup"/>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-0" for="enteza_return">Retirada</label>
+                    <input type="date" class="form-control form-control-sm" id="enteza_return"
+                           t-model="state.return"/>
+                </div>
+                <div class="col-auto d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-primary"
+                            t-on-click="onAplicar">Aplicar</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            t-on-click="onCancelarAjuste">Cancelar</button>
+                </div>
+            </t>
+            <div t-if="props.order.warehouse_name" class="col-auto small text-muted">
+                Se sirve desde <t t-esc="props.order.warehouse_name"/>
+            </div>
+        </div>
+    </t>
+</templates>

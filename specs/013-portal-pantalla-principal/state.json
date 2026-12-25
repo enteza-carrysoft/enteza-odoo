@@ -1,0 +1,112 @@
+{
+  "spec_id": "013-portal-pantalla-principal",
+  "title": "Portal: pantalla principal con pestañas, filtros y petición de modificaciones",
+  "mode": "create",
+  "phase": "VERIFY",
+  "created_at": "2026-12-25T13:00:58.351Z",
+  "clarify": {
+    "licensed": "enterprise",
+    "target_version": "19.0",
+    "security": {
+      "groups": "solo base.group_portal (cliente) y los usuarios de ventas existentes; sin grupos nuevos",
+      "acl": "el cliente no gana ACL nuevas; ve solicitudes como hasta ahora y, en solo lectura, los pedidos de alquiler confirmados de su empresa (commercial_partner_id); solo puede crear solicitudes y enviar peticiones de cambio",
+      "record_rules": "sin reglas nuevas; la propiedad se comprueba en el controlador",
+      "sudo": "solo tras comprobar la propiedad",
+      "public_routes": "ninguna; todas auth=user"
+    },
+    "translations": [],
+    "at": "2026-12-25T13:02:20.601Z"
+  },
+  "modules": [
+    "enteza_portal_pedidos"
+  ],
+  "approvals": {
+    "READ_SPEC": {
+      "at": "2026-12-25T15:12:49.302Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "9a0b3fca0ac0b0aada836e191fd0bd4599c58100a862490ac59efeaf2fd56490",
+      "spec_hash": "58a4f0a31ee6f487345d0872abb934646bbc5ab0a3a22f86b2493cee3e11eeee"
+    },
+    "ARCHITECTURE": {
+      "at": "2026-12-25T15:19:27.971Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "49b6dffe70fc639232d156a21de6cc2a973a550beedea67264c6fe914fe79b65",
+      "spec_hash": "58a4f0a31ee6f487345d0872abb934646bbc5ab0a3a22f86b2493cee3e11eeee",
+      "test_plan_skeleton": "a5591ebd1a3316449cfb792c444245b34cde0009388bf604d00c9e476e41ca72"
+    }
+  },
+  "failures": 4,
+  "consecutive_failures": 1,
+  "iterations": 5,
+  "require_diagnosis": false,
+  "checkpoints": [
+    "cp-my34z93f"
+  ],
+  "active_checkpoint": "cp-my34z93f",
+  "verdict": {
+    "result": "FAILED",
+    "at": "2026-12-25T15:59:58.804Z",
+    "reason": "Verificación incompleta (5 filas de pantalla) y decisión del usuario 2026-12-25: con «Mostrar importes» apagado, el correo nativo de un mensaje manual del comercial en una solicitud tampoco debe llevar importes."
+  },
+  "history": [
+    {
+      "phase": "CLARIFY",
+      "at": "2026-12-25T13:00:58.351Z"
+    },
+    {
+      "phase": "READ_SPEC",
+      "at": "2026-12-25T13:02:47.493Z"
+    },
+    {
+      "phase": "ARCHITECTURE",
+      "at": "2026-12-25T15:12:49.302Z"
+    },
+    {
+      "phase": "WRITE_CODE",
+      "at": "2026-12-25T15:19:27.972Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T15:27:20.547Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T15:30:36.158Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T15:32:48.968Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T15:37:01.898Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T15:37:16.097Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T15:42:23.553Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T15:44:47.146Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T15:59:58.809Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T16:00:16.585Z"
+    }
+  ],
+  "updated_at": "2026-12-25T16:00:16.585Z",
+  "spec_loaded": "2026-12-25T13:02:48.613Z",
+  "handoff_at": "2026-12-25T15:54:54.955Z"
+}

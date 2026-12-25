@@ -289,8 +289,15 @@ class TestEnvases(TransactionCase):
 
     def test_pedido_confirmado_fuera_de_regla(self):
         producto = self._producto("Cesta confirmada (25)", [])
+        # Con existencias: sin ellas, el módulo de préstamo abre su diálogo y no confirma.
+        almacen = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.env.company.id)], limit=1)
+        self.env['stock.quant'].create({
+            'product_id': producto.id, 'location_id': almacen.lot_stock_id.id,
+            'inventory_quantity': 100}).action_apply_inventory()
         pedido = self._alquiler([(producto, 30)])
         pedido.action_confirm()
+        self.assertEqual(pedido.state, 'sale')
         producto.product_tmpl_id.uom_ids = [Command.set([self.envase_25.id])]
         pedido.order_line.qty_delivered = 30
         pedido._mark_rental_returned()

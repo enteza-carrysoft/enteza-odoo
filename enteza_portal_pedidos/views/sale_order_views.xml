@@ -26,14 +26,14 @@
                         string="Tomar la solicitud" class="btn-primary"
                         invisible="enteza_portal_state != 'submitted'"/>
                 <button name="action_enteza_portal_marcar_contrapropuesta" type="object"
-                        string="Marcar como contrapropuesta"
+                        string="Enviar propuesta al cliente" class="btn-primary"
+                        confirm="El cliente recibirá un aviso y podrá firmar el presupuesto tal como está ahora. ¿Continuar?"
                         invisible="enteza_portal_state != 'reviewing'"/>
                 <!-- PRP v2 §8.1/§8.5: único camino de vuelta a `composing` desde fuera del
                      propio cliente -sin esto, una solicitud mal formada se quedaba
                      atascada en el backend sin que el comercial pudiera devolvérsela. -->
-                <button name="action_enteza_portal_devolver" type="object"
+                <button name="action_enteza_portal_abrir_devolver" type="object"
                         string="Devolver al cliente"
-                        confirm="La solicitud volverá a estar en composición y el cliente podrá editarla. ¿Continuar?"
                         invisible="enteza_portal_state not in ('submitted', 'reviewing', 'counter')"/>
             </xpath>
 
@@ -45,7 +45,7 @@
                         invisible="enteza_portal_state != 'submitted'"/>
                 <widget name="web_ribbon" title="En revisión" bg_color="text-bg-info"
                         invisible="enteza_portal_state != 'reviewing'"/>
-                <widget name="web_ribbon" title="Contrapropuesta enviada"
+                <widget name="web_ribbon" title="Propuesta enviada"
                         bg_color="text-bg-warning"
                         invisible="enteza_portal_state != 'counter'"/>
             </xpath>
@@ -56,7 +56,18 @@
                 <group invisible="enteza_portal_state == 'none'" col="4">
                     <field name="enteza_portal_ref" readonly="1"/>
                     <field name="enteza_portal_state" readonly="1"/>
+                    <field name="enteza_portal_aceptada_el" invisible="not enteza_portal_aceptada_el"/>
+                    <field name="enteza_portal_fechas_manuales" invisible="not enteza_portal_fechas_manuales"/>
                 </group>
+                <div class="alert alert-success" role="status"
+                     invisible="enteza_portal_state != 'counter' or not enteza_portal_aceptada_el">
+                    El cliente ha aceptado la propuesta. Falta confirmar el pedido.
+                </div>
+                <div class="alert alert-light border" role="note"
+                     invisible="not enteza_portal_cambios or enteza_portal_state == 'closed'">
+                    <strong>Cambios respecto a lo que pidió el cliente</strong>
+                    <field name="enteza_portal_cambios" readonly="1" nolabel="1"/>
+                </div>
                 <div class="alert alert-info" role="alert"
                      invisible="not enteza_portal_customer_note">
                     <strong>Comentario del cliente:</strong>
@@ -91,19 +102,24 @@
         <field name="name">sale.order.list.enteza.portal.pedidos</field>
         <field name="model">sale.order</field>
         <field name="arch" type="xml">
-            <list string="Solicitudes de clientes"
-                  default_order="enteza_portal_submitted_on desc">
+            <list string="Solicitudes de clientes" default_order="rental_start_date, id"
+                  decoration-danger="enteza_portal_dias_restantes &lt; 3">
                 <field name="enteza_portal_ref" string="Referencia"/>
                 <field name="partner_id"/>
                 <field name="event_date"/>
-                <field name="enteza_portal_line_count" string="Líneas"/>
-                <field name="amount_total" sum="Total" widget="monetary"/>
-                <field name="currency_id" column_invisible="1"/>
+                <field name="rental_start_date" string="Entrega" widget="date"/>
+                <field name="enteza_portal_dias_restantes" string="Faltan (días)"/>
+                <field name="enteza_portal_line_count" string="Artículos"/>
+                <field name="enteza_portal_falta_material" widget="boolean" string="Falta material"/>
                 <field name="enteza_portal_state" widget="badge"
                        decoration-info="enteza_portal_state == 'submitted'"
                        decoration-warning="enteza_portal_state == 'reviewing'"
-                       decoration-danger="enteza_portal_state == 'counter'"/>
+                       decoration-success="enteza_portal_state == 'counter'"/>
+                <field name="enteza_portal_aceptada_el" string="Aceptada" widget="date"/>
                 <field name="user_id"/>
+                <field name="enteza_portal_submitted_on" optional="hide"/>
+                <field name="amount_total" widget="monetary" optional="hide"/>
+                <field name="currency_id" column_invisible="1"/>
             </list>
         </field>
     </record>
@@ -125,11 +141,20 @@
                         domain="[('enteza_portal_state', '=', 'submitted')]"/>
                 <filter name="filter_reviewing" string="En revisión"
                         domain="[('enteza_portal_state', '=', 'reviewing')]"/>
-                <filter name="filter_counter" string="Contrapropuesta enviada"
+                <filter name="filter_counter" string="Propuesta enviada"
                         domain="[('enteza_portal_state', '=', 'counter')]"/>
                 <separator/>
                 <filter name="filter_mine" string="Mis solicitudes"
                         domain="[('user_id', '=', uid)]"/>
+                <filter name="filter_unassigned" string="Sin asignar"
+                        domain="[('user_id', '=', False)]"/>
+                <separator/>
+                <filter name="filter_accepted" string="Aceptadas por el cliente"
+                        domain="[('enteza_portal_aceptada_el', '!=', False)]"/>
+                <filter name="filter_shortage" string="Falta material"
+                        domain="[('enteza_portal_falta_material', '=', True)]"/>
+                <filter name="filter_change" string="Cambio solicitado"
+                        domain="[('enteza_portal_cambio_el', '!=', False)]"/>
                 <group>
                     <filter name="group_state" string="Estado del portal"
                             context="{'group_by': 'enteza_portal_state'}"/>

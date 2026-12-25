@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_enteza_tipo_evento_list" model="ir.ui.view">
+        <field name="name">enteza.tipo.evento.list</field>
+        <field name="model">enteza.tipo.evento</field>
+        <field name="arch" type="xml">
+            <list string="Tipos de evento" editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_enteza_tipo_evento_search" model="ir.ui.view">
+        <field name="name">enteza.tipo.evento.search</field>
+        <field name="model">enteza.tipo.evento</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_enteza_tipo_evento" model="ir.actions.act_window">
+        <field name="name">Tipos de evento</field>
+        <field name="res_model">enteza.tipo.evento</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="menu_enteza_tipos_evento"
+              name="Tipos de evento"
+              parent="sale_renting.menu_rental_config"
+              action="action_enteza_tipo_evento"
+              sequence="30"/>
+</odoo>

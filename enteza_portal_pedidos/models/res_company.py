@@ -21,6 +21,12 @@ class ResCompany(models.Model):
         help="Además de la actividad y el mensaje en el chatter, envía la plantilla de "
              "correo al comercial asignado cuando el cliente envía una solicitud.")
 
+    enteza_portal_mostrar_importes = fields.Boolean(
+        string="Mostrar importes en el portal", default=False, prefetch=False,
+        help="Apagado, las pantallas de solicitud no enseñan ni envían ningún importe: casi "
+             "todo el material va a 0 € y se cobra por plaza u otros servicios, así que el "
+             "total confundiría. El presupuesto que envía el comercial sí lleva los suyos.")
+
     enteza_portal_user_id = fields.Many2one(
         'res.users', string="Comercial por defecto del portal",
         # 🔴 `prefetch=False` a propósito, no cosmético — mismo gotcha ya documentado en

@@ -1,13 +1,14 @@
 """Páginas HTML del portal de pedidos (PRP §8.1; PRP v2 §8.4, F4).
 
-🔴 Ninguna ruta lleva `website=True`: este módulo no instala `website` ni `website_sale`
-(PRP §2.1), solo `portal`, así que ese parámetro no se puede usar — sin él la ruta
-sencillamente no se registraría.
+Todas las rutas que pintan una página llevan `website=True`, como las del portal nativo: sin el
+módulo `website` no hace nada, y con él instalado es lo que le da a la plantilla el objeto `website`
+(sin eso, 500 en todas las páginas). El módulo sigue sin depender de `website`.
 """
 from odoo import _
-from odoo.exceptions import MissingError, UserError
+from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.http import request, route
-from odoo.addons.portal.controllers.portal import CustomerPortal, pager as portal_pager
+from odoo.addons.portal.controllers.portal import pager as portal_pager
+from odoo.addons.sale.controllers.portal import CustomerPortal
 
 from .common import enteza_get_solicitud, enteza_partner_portal_ok
 
@@ -25,87 +26,61 @@ class PortalPedidos(CustomerPortal):
         values = super()._prepare_home_portal_values(counters)
         partner = enteza_partner_portal_ok()
         values['enteza_portal_pedidos_ok'] = bool(partner)
+        # sudo: el dominio incluye siempre la empresa del usuario.
+        SaleOrder = request.env['sale.order'].sudo()
         values['solicitud_count'] = (
-            request.env['sale.order'].sudo().search_count([
-                ('partner_id', '=', partner.id),
-                ('enteza_portal_state', '!=', 'none'),
-            ]) if partner else 0
+            SaleOrder.search_count(
+                SaleOrder._enteza_portal_dominio('solicitudes', partner)
+                + [('state', '!=', 'cancel')]) if partner else 0
         )
         return values
 
-    def _enteza_estados_labels(self):
-        """`{código: etiqueta}` de `enteza_portal_state`, para no hacer introspección de
-        `_fields` dentro de QWeb: más simple de leer y no depende de qué permite el sandbox.
-        """
-        return dict(request.env['sale.order']._fields['enteza_portal_state'].selection)
-
-    # ------------------------------------------------------------------
-    # Lista (PRP §8.1)
-    # ------------------------------------------------------------------
-
-    @route(
-        ['/my/solicitudes', '/my/solicitudes/page/<int:page>'],
-        type='http', auth='user',
-    )
-    def portal_my_solicitudes(self, page=1, **kw):
-        partner = enteza_partner_portal_ok()
-        if not partner:
-            return request.redirect('/my')
-
-        SaleOrder = request.env['sale.order'].sudo()
-        dominio = [
-            ('partner_id', '=', partner.id),
-            ('enteza_portal_state', '!=', 'none'),
-        ]
-
-        total = SaleOrder.search_count(dominio)
-        pager_vals = portal_pager(url='/my/solicitudes', total=total, page=page, step=20)
-        solicitudes = SaleOrder.search(
-            dominio, order='id desc', limit=20, offset=pager_vals['offset'])
-
-        # Pedidos de alquiler ya confirmados, para «Repetir un pedido anterior» (PRP §9.4).
-        pedidos_repetibles = SaleOrder.search([
-            ('partner_id', '=', partner.id),
-            ('is_rental_order', '=', True),
-            ('state', '=', 'sale'),
-        ], order='rental_start_date desc', limit=10)
-
-        values = self._prepare_portal_layout_values()
-        values.update({
-            'page_name': 'solicitudes',
-            'solicitudes': solicitudes,
-            'pager': pager_vals,
-            'pedidos_repetibles': pedidos_repetibles,
-            'estados_portal': self._enteza_estados_labels(),
-            'default_url': '/my/solicitudes',
-        })
-        return request.render('enteza_portal_pedidos.portal_my_solicitudes', values)
+    @route()
+    def portal_order_page(self, order_id, **kw):
+        """Sin propuesta del comercial, el presupuesto nativo todavía no es para el cliente:
+        se le lleva a su solicitud (spec 011, AC2)."""
+        if request.env.user.has_group('base.group_portal'):
+            try:
+                order = enteza_get_solicitud(order_id)
+            except (AccessError, MissingError):
+                order = None
+            if order and order._enteza_portal_sin_propuesta():
+                return request.redirect(order._enteza_portal_url())
+        return super().portal_order_page(order_id, **kw)
 
     # ------------------------------------------------------------------
     # Nueva / editar (PRP §5, §8.1, §9)
     # ------------------------------------------------------------------
 
-    @route('/my/solicitud/nueva', type='http', auth='user')
+    @route(
+        '/my/solicitud/nueva',
+        type='http', auth='user', website=True, methods=['GET', 'POST'], csrf=True,
+    )
     def portal_solicitud_nueva(self, **kw):
         partner = enteza_partner_portal_ok()
         if not partner:
             return request.redirect('/my')
 
-        # 🔴 D3 (PRP v2): el almacén no se elige desde el portal, es siempre el de la ficha
-        # del cliente. Si no lo tiene configurado, no se crea ninguna solicitud huérfana:
-        # se le dice que hable con su comercial. Comprobado ANTES de llamar al modelo, para
-        # que `_enteza_portal_get_or_create` pueda asumir que el almacén siempre existe.
-        if not partner.enteza_portal_warehouse_id:
+        # Sin almacén no se sabe desde qué sociedad se le sirve: que hable con su comercial.
+        if not partner.sudo()._enteza_portal_almacen():
             values = self._prepare_portal_layout_values()
             values['page_name'] = 'solicitud_sin_almacen'
             return request.render('enteza_portal_pedidos.portal_sin_almacen', values)
 
         # Una sola solicitud en composición por cliente (PRP §5): si ya existe, redirige a
-        # la misma en vez de crear otra.
-        pedido = request.env['sale.order']._enteza_portal_get_or_create(partner)
+        # la misma en vez de crear otra. Solo se crea por POST: un GET (enlace) no escribe.
+        SaleOrder = request.env['sale.order']
+        if request.httprequest.method == 'POST':
+            pedido = SaleOrder._enteza_portal_get_or_create(partner)
+        else:
+            pedido = SaleOrder.search([
+                ('partner_id', '=', partner.id),
+                ('enteza_portal_state', '=', 'composing')], limit=1)
+            if not pedido:
+                return request.redirect('/my/solicitudes')
         return request.redirect('/my/solicitud/%d' % pedido.id)
 
-    @route('/my/solicitud/<int:order_id>', type='http', auth='user')
+    @route('/my/solicitud/<int:order_id>', type='http', auth='user', website=True)
     def portal_solicitud(self, order_id, **kw):
         if not enteza_partner_portal_ok():
             return request.redirect('/my')
@@ -126,6 +101,7 @@ class PortalPedidos(CustomerPortal):
             'order': order,
             'omitidas': omitidas['omitidas'] if omitidas else [],
             'avisos_repetir': omitidas['avisos'] if omitidas else [],
+            'motivo': order._enteza_portal_motivo_devolucion(),
         })
         return request.render('enteza_portal_pedidos.portal_solicitud_grid', values)
 
@@ -133,34 +109,69 @@ class PortalPedidos(CustomerPortal):
     # Resumen + diff de contrapropuesta + diálogo (PRP §8.1, §11; PRP v2 §8.3)
     # ------------------------------------------------------------------
 
-    @route('/my/solicitud/<int:order_id>/resumen', type='http', auth='user')
+    @route('/my/solicitud/<int:order_id>/resumen', type='http', auth='user', website=True)
     def portal_solicitud_resumen(self, order_id, **kw):
         if not enteza_partner_portal_ok():
             return request.redirect('/my')
         order = enteza_get_solicitud(order_id)
 
+        # Ya confirmada: el detalle es el del pedido.
+        if order._enteza_portal_es_pedido():
+            return request.redirect(order._enteza_portal_url())
+        return self._enteza_render_resumen(order)
+
+    def _enteza_valores_cambio(self, order, error=None, texto=None):
+        """Lo que necesita el formulario «Pedir un cambio» (resumen y pedido)."""
+        hoy = request.env['sale.order']._enteza_portal_hoy()
+        base = 'pedido' if order._enteza_portal_es_pedido() else 'solicitud'
+        return {
+            'puede_cambio': order._enteza_portal_puede_pedir_cambio(hoy),
+            'aviso_plazo': order._enteza_portal_aviso_plazo(hoy),
+            'url_cambio': '/my/%s/%d/cambio' % (base, order.id),
+            'error_cambio': error,
+            'texto_cambio': texto or '',
+        }
+
+    def _enteza_render_resumen(self, order, error=None, error_cambio=None, texto_cambio=None,
+                               texto_mensaje=None):
+        propuesta = order.enteza_portal_state == 'counter'
+        diff = order._enteza_portal_diff_contrapropuesta() if propuesta else []
+        cambios = order._enteza_portal_por_familia(
+            [fila for fila in diff if fila['state'] != 'same'])
+        articulos = order._enteza_portal_por_familia(
+            list(order._enteza_portal_cantidades().values()))
         values = self._prepare_portal_layout_values()
         values.update({
             'page_name': 'solicitud_resumen',
             'order': order,
-            'diff_rows': (
-                order._enteza_portal_diff_contrapropuesta()
-                if order.enteza_portal_state == 'counter' else []
-            ),
+            'fechas': order._enteza_portal_textos_fechas(),
+            'propuesta': propuesta,
+            'puede_firmar': propuesta and order._has_to_be_signed(),
+            'diff_fechas': order._enteza_portal_diff_fechas() if propuesta else [],
+            'diff_cambios': cambios,
+            'articulos': articulos,
+            # Las quitadas de la propuesta solo están en los cambios: su familia también cuenta.
+            'familias': order._enteza_portal_opciones_familia(
+                articulos + [f for f in cambios if f['state'] == 'removed']),
+            'mostrar_importes': order.company_id.enteza_portal_mostrar_importes,
+            'numero': order._enteza_portal_numero,
             'timeline': order._enteza_portal_timeline(),
-            'estados_portal': self._enteza_estados_labels(),
             'mensajes': order._enteza_portal_mensajes(),
+            'error_dialogo': error,
+            'texto_mensaje': texto_mensaje or '',
         })
+        values.update(self._enteza_valores_cambio(order, error_cambio, texto_cambio))
         return request.render('enteza_portal_pedidos.portal_solicitud_resumen', values)
 
     # ------------------------------------------------------------------
     # Diálogo cliente ↔ comercial (PRP v2 §8.4) — F4
     # ------------------------------------------------------------------
 
-    def _enteza_portal_post_dialogo(self, order_id, accion, **kw):
+    def _enteza_portal_post_dialogo(self, order_id, accion, texto_mensaje=None, **kw):
         """Punto único para las tres rutas de diálogo: validan propiedad, ejecutan la
-        acción y vuelven siempre al resumen — con un mensaje de error legible si algo falla,
-        en vez de un 500 (mismo criterio que `enteza_json_endpoint` para las rutas JSON).
+        acción y vuelven al resumen — con un mensaje de error legible si algo falla, en vez de
+        un 500 (mismo criterio que `enteza_json_endpoint` para las rutas JSON). Si el pedido
+        ya está confirmado, el error se pinta en el detalle del pedido (spec 013, AC4 y AC13).
         """
         partner = enteza_partner_portal_ok()
         if not partner:
@@ -169,74 +180,35 @@ class PortalPedidos(CustomerPortal):
         try:
             accion(order, **kw)
         except (UserError, MissingError) as error:
-            values = self._prepare_portal_layout_values()
-            values.update({
-                'page_name': 'solicitud_resumen',
-                'order': order,
-                'diff_rows': (
-                    order._enteza_portal_diff_contrapropuesta()
-                    if order.enteza_portal_state == 'counter' else []
-                ),
-                'timeline': order._enteza_portal_timeline(),
-                'estados_portal': self._enteza_estados_labels(),
-                'mensajes': order._enteza_portal_mensajes(),
-                'error_dialogo': str(error),
-            })
-            return request.render('enteza_portal_pedidos.portal_solicitud_resumen', values)
+            if order._enteza_portal_es_pedido():
+                return self._enteza_render_pedido(order, error=str(error), texto=texto_mensaje)
+            return self._enteza_render_resumen(
+                order, error=str(error), texto_mensaje=texto_mensaje)
         return request.redirect('/my/solicitud/%d/resumen' % order.id)
 
     @route(
         '/my/solicitud/<int:order_id>/mensaje',
-        type='http', auth='user', methods=['POST'], csrf=True,
+        type='http', auth='user', website=True, methods=['POST'], csrf=True,
     )
     def portal_solicitud_mensaje(self, order_id, body=None, **kw):
         return self._enteza_portal_post_dialogo(
-            order_id, lambda order, **kw: order.action_enteza_portal_mensaje(body))
+            order_id, lambda order, **kw: order.action_enteza_portal_mensaje(
+                body, autor=request.env.user.partner_id), texto_mensaje=body)
 
     @route(
         '/my/solicitud/<int:order_id>/aceptar',
-        type='http', auth='user', methods=['POST'], csrf=True,
+        type='http', auth='user', website=True, methods=['POST'], csrf=True,
     )
     def portal_solicitud_aceptar(self, order_id, **kw):
         return self._enteza_portal_post_dialogo(
-            order_id, lambda order, **kw: order.action_enteza_portal_aceptar())
+            order_id, lambda order, **kw: order.action_enteza_portal_aceptar(
+                autor=request.env.user.partner_id))
 
     @route(
         '/my/solicitud/<int:order_id>/cambios',
-        type='http', auth='user', methods=['POST'], csrf=True,
+        type='http', auth='user', website=True, methods=['POST'], csrf=True,
     )
     def portal_solicitud_cambios(self, order_id, body=None, **kw):
         return self._enteza_portal_post_dialogo(
-            order_id, lambda order, **kw: order.action_enteza_portal_pedir_cambios(body))
-
-    # ------------------------------------------------------------------
-    # Repetir un pedido anterior (PRP §9.4)
-    # ------------------------------------------------------------------
-
-    @route(
-        '/my/solicitudes/<int:order_id>/repetir',
-        type='http', auth='user', methods=['POST'], csrf=True,
-    )
-    def portal_solicitud_repetir(self, order_id, **kw):
-        partner = enteza_partner_portal_ok()
-        if not partner:
-            return request.redirect('/my')
-
-        origen = request.env['sale.order'].sudo().browse(order_id).exists()
-        commercial = partner.commercial_partner_id
-        valido = (
-            origen
-            and origen.partner_id.commercial_partner_id == commercial
-            and origen.is_rental_order
-            and origen.state == 'sale'
-        )
-        if not valido:
-            raise MissingError(_("Este pedido no existe o no tienes acceso a él."))
-
-        omitidas, avisos = [], []
-        nueva = origen.action_enteza_portal_repetir(omitidas, avisos)
-        if omitidas or avisos:
-            # Solo textos de aviso del propio pedido del cliente (spec 006).
-            request.session['enteza_portal_omitidas'] = {
-                'order_id': nueva.id, 'omitidas': omitidas, 'avisos': avisos}
-        return request.redirect('/my/solicitud/%d' % nueva.id)
+            order_id, lambda order, **kw: order.action_enteza_portal_pedir_cambios(
+                body, autor=request.env.user.partner_id))

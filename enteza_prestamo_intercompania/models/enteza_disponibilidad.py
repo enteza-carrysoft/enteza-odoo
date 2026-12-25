@@ -217,7 +217,10 @@ class EntezaDisponibilidad(models.AbstractModel):
             prestado = self._prestado_a_terceros(
                 producto, almacen, desde, hasta, ignorar_prestamos,
             )
-            resultado[producto.id] = rentable - alquilado - prestado
+            salidas = self._salidas_de_prestamo(
+                producto, almacen, desde, hasta, ignorar_prestamos=ignorar_prestamos,
+            )
+            resultado[producto.id] = rentable + salidas - alquilado - prestado
         return resultado
 
     def prestable(self, productos, almacen, desde, hasta, **kwargs):
@@ -334,6 +337,41 @@ class EntezaDisponibilidad(models.AbstractModel):
     # ------------------------------------------------------------------
     # Material comprometido para prestar — lo único que el nativo no sabe
     # ------------------------------------------------------------------
+
+    def _salidas_de_prestamo(self, producto, almacen, desde, hasta, pivote=None,
+                             ignorar_prestamos=None):
+        """Salidas de préstamos aprobados que el previsto de Odoo YA ha descontado.
+
+        Al aprobar un préstamo se crea su albarán de salida, y `virtual_available` lo resta.
+        `_prestado_a_terceros` vuelve a restar ese mismo préstamo: sin sumar esto de vuelta,
+        60 unidades aprobadas quitaban 120 (19.0.10.2.0). Es el equivalente, para préstamos,
+        de lo que `_get_virtual_unavailable_qty_in_rent` hace con los alquileres.
+
+        :param pivote: fecha hasta la que se calculó el previsto; por defecto, `desde`.
+        :param ignorar_prestamos: sus salidas se suman siempre: quien los ignora pregunta
+            por el disponible como si esos préstamos no existieran.
+        """
+        pivote = pivote or desde
+        if pivote <= fields.Datetime.now():
+            # Con el alquiler empezado se parte del stock físico, que no resta lo pendiente.
+            return 0.0
+        # `sudo()` por lo mismo que en `_prestado_a_terceros`: la cifra no puede depender de
+        # quién mire. Solo sale el total, nunca los movimientos.
+        movimientos = self.env['stock.move'].sudo().search([
+            ('product_id', '=', producto.id),
+            ('enteza_loan_line_id.warehouse_src_id', '=', almacen.id),
+            ('enteza_loan_line_id.state', 'in', ESTADOS_COMPROMETEN),
+            ('location_id', 'child_of', almacen.view_location_id.id),
+            ('state', 'in', ('waiting', 'confirmed', 'partially_available', 'assigned')),
+            ('date', '<=', pivote),
+        ])
+        ignorados = ignorar_prestamos.ids if ignorar_prestamos else []
+        return sum(
+            movimiento.product_qty for movimiento in movimientos
+            if movimiento.enteza_loan_line_id.loan_id.id in ignorados
+            or (movimiento.enteza_loan_line_id.date_from <= hasta
+                and movimiento.enteza_loan_line_id.date_to > desde)
+        )
 
     def _prestado_a_terceros(self, producto, almacen, desde, hasta, ignorar_prestamos=None):
         """Pico de material que `almacen` tiene comprometido para prestar en el intervalo.

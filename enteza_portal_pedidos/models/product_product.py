@@ -64,7 +64,7 @@ class ProductProduct(models.Model):
         if not self.is_storable:
             return 'grey'
 
-        precision = self.env['decimal.precision'].precision_get('Product Unit of Measure')
+        precision = self.env['decimal.precision'].precision_get('Product Unit')
         libre = self._enteza_portal_disponible(desde, hasta, almacen, ignorar_linea=ignorar_linea)
 
         if float_compare(libre, 0.0, precision_digits=precision) <= 0:

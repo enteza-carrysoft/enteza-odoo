@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Spec 014: en una ampliación se ven los datos del evento del principal, en solo lectura.
+         Prioridad 20: después de la vista de rental_custom, que añade los campos. -->
+    <record id="view_order_form_enteza_evento" model="ir.ui.view">
+        <field name="name">sale.order.form.enteza.evento.ampliacion</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale_renting.rental_order_primary_form_view"/>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='enteza_lugar_id']" position="attributes">
+                <attribute name="invisible">not is_rental_order or enteza_pedido_principal_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='enteza_tipo_evento_id']" position="attributes">
+                <attribute name="invisible">not is_rental_order or enteza_pedido_principal_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='enteza_hora_evento']" position="attributes">
+                <attribute name="invisible">not is_rental_order or enteza_pedido_principal_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='enteza_hora_entrega']" position="attributes">
+                <attribute name="invisible">not is_rental_order or enteza_pedido_principal_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='enteza_hora_recogida']" position="attributes">
+                <attribute name="invisible">not is_rental_order or enteza_pedido_principal_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='enteza_hora_recogida']" position="after">
+                <field name="enteza_principal_lugar_id" string="Lugar del evento" readonly="1"
+                       invisible="not is_rental_order or not enteza_pedido_principal_id"/>
+                <field name="enteza_principal_tipo_evento_id" string="Tipo de evento" readonly="1"
+                       invisible="not is_rental_order or not enteza_pedido_principal_id"/>
+                <field name="enteza_principal_hora_evento" string="Hora del evento" readonly="1"
+                       invisible="not is_rental_order or not enteza_pedido_principal_id"/>
+                <field name="enteza_principal_hora_entrega" string="Hora de entrega" readonly="1"
+                       invisible="not is_rental_order or not enteza_pedido_principal_id"/>
+                <field name="enteza_principal_hora_recogida" string="Hora de recogida" readonly="1"
+                       invisible="not is_rental_order or not enteza_pedido_principal_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

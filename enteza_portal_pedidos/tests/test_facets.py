@@ -1,4 +1,4 @@
-"""Dimensiones de búsqueda (PRP §2.4, §4.4, §15). No ejecutados: ver README del módulo."""
+"""Dimensiones de búsqueda (PRP §2.4, §4.4, §15)."""
 from odoo.tests.common import TransactionCase, tagged
 
 

@@ -19,6 +19,22 @@ entregas siguientes de esta misma fase, en este orden:
 
 Con esto la **fase 2 está completa**: el material se mueve de verdad de una sociedad a otra.
 
+## Correcciones del 2026-12-25 (`19.0.10.2.0`)
+
+Salieron al ejecutar las pruebas por primera vez, en la copia (spec 014, AC20).
+
+- 🔴 **Un préstamo aprobado se restaba dos veces** en la compañía que presta: una por su
+  albarán de salida, que `virtual_available` ya descuenta, y otra por `_prestado_a_terceros`.
+  Entre la aprobación y la salida, prestar 60 quitaba 120. Lo corrige `_salidas_de_prestamo`,
+  en el motor y en el popover de la línea.
+- 🔴 **Aprobar fallaba con «número duplicado»** si el módulo se había reinstalado: el almacén
+  perdía el enlace a su tipo de operación y se creaba otro que numeraba desde 00001. Ahora se
+  reutiliza el que ya exista. En `enteza` los dos almacenes estaban así el 2026-12-25.
+- 🔴 **El mismo artículo para dos eventos del mismo viaje** acababa en un solo movimiento, y lo
+  enviado se anotaba en la línea equivocada (`_prepare_merge_moves_distinct_fields`).
+- «Quién lo presta» guardaba el texto `stock.warehouse()` cuando nadie podía prestar.
+- Las pruebas ponen fecha de evento a los alquileres y dan al usuario el grupo de responsable.
+
 ## Correcciones de la revisión del 2026-10-07 (`19.0.10.1.0`)
 
 Spec `specs/001-prestamo-reserva-acotada`. Las pruebas están escritas y **no ejecutadas**

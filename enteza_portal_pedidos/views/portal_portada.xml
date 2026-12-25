@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Pantalla principal (spec 013): pestañas, filtros y lista. Sin JavaScript. -->
+    <template id="portal_my_solicitudes" name="Mis solicitudes y pedidos">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="mb-0">Mis solicitudes y pedidos</h2>
+                <form action="/my/solicitud/nueva" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-plus me-1"/> Nueva solicitud
+                    </button>
+                </form>
+            </div>
+
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a t-attf-class="nav-link #{'active' if pestana == 'solicitudes' else ''}"
+                       t-att-href="url_tabs['solicitudes']">
+                        Solicitudes <span class="badge text-bg-secondary" t-esc="totales['solicitudes']"/>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a t-attf-class="nav-link #{'active' if pestana == 'pedidos' else ''}"
+                       t-att-href="url_tabs['pedidos']">
+                        Pedidos <span class="badge text-bg-secondary" t-esc="totales['pedidos']"/>
+                    </a>
+                </li>
+            </ul>
+
+            <t t-call="enteza_portal_pedidos.portal_portada_filtros"/>
+
+            <t t-if="not registros">
+                <p t-if="not totales[pestana] and pestana == 'solicitudes'" class="text-muted">
+                    Todavía no tienes ninguna solicitud.
+                </p>
+                <p t-elif="not totales[pestana]" class="text-muted">
+                    Todavía no tienes ningún pedido confirmado.
+                </p>
+                <p t-else="" class="text-muted">No hay resultados con estos filtros.</p>
+            </t>
+            <t t-else="">
+                <div class="d-none d-md-block">
+                    <t t-call="enteza_portal_pedidos.portal_portada_tabla"/>
+                </div>
+                <div class="d-md-none">
+                    <t t-call="enteza_portal_pedidos.portal_portada_tarjetas"/>
+                </div>
+            </t>
+
+            <div t-if="pager" class="o_portal_pager text-center">
+                <t t-call="portal.pager"/>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_portada_filtros" name="Filtros de la pantalla principal">
+        <div class="btn-group mb-2" role="group" aria-label="Periodo">
+            <a t-foreach="periodos" t-as="periodo" t-att-href="periodo[2]"
+               t-attf-class="btn btn-sm #{'btn-primary' if filtros['periodo'] == periodo[0] else 'btn-outline-primary'}"
+               t-esc="periodo[1]"/>
+        </div>
+
+        <form action="/my/solicitudes" method="get" class="mb-2">
+            <input type="hidden" name="tab" t-att-value="pestana"/>
+            <!-- El periodo solo viaja si se ha elegido: si no, lo deciden los demás filtros. -->
+            <input t-if="filtros['periodo_elegido']" type="hidden" name="periodo"
+                   t-att-value="filtros['periodo_elegido']"/>
+            <div class="input-group mb-2">
+                <input type="search" name="q" class="form-control" maxlength="100"
+                       t-att-value="params.get('q', '')" aria-label="Buscar"
+                       placeholder="Referencia o artículo"/>
+                <button type="submit" class="btn btn-primary">Buscar</button>
+            </div>
+            <details>
+                <summary class="small">Más filtros</summary>
+                <div class="row g-2 mt-1">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small" for="enteza_desde">Evento desde</label>
+                        <input type="date" id="enteza_desde" name="desde" class="form-control"
+                               t-att-value="params.get('desde', '')"/>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small" for="enteza_hasta">Evento hasta</label>
+                        <input type="date" id="enteza_hasta" name="hasta" class="form-control"
+                               t-att-value="params.get('hasta', '')"/>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small" for="enteza_estado">Estado</label>
+                        <select id="enteza_estado" name="estado" class="form-select">
+                            <option value="">Todos</option>
+                            <option t-foreach="estados" t-as="estado" t-att-value="estado[0]"
+                                    t-att-selected="'selected' if filtros['estado'] == estado[0] else None"
+                                    t-esc="estado[1]"/>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="enteza_cambio"
+                                   name="cambio" value="1"
+                                   t-att-checked="'checked' if filtros['cambio'] else None"/>
+                            <label class="form-check-label" for="enteza_cambio">Cambio solicitado</label>
+                        </div>
+                        <div t-if="pestana == 'solicitudes'" class="form-check">
+                            <input type="checkbox" class="form-check-input" id="enteza_pendiente"
+                                   name="pendiente" value="1"
+                                   t-att-checked="'checked' if filtros['pendiente'] else None"/>
+                            <label class="form-check-label" for="enteza_pendiente">Pendiente de mí</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Aplicar filtros</button>
+                    </div>
+                </div>
+            </details>
+        </form>
+
+        <p t-if="hay_filtros" class="small mb-3">
+            <span t-foreach="textos_filtros" t-as="texto"
+                  class="badge text-bg-light border me-1 text-wrap" t-esc="texto"/>
+            <a t-att-href="url_sin_filtros">Quitar filtros</a>
+        </p>
+    </template>
+
+    <template id="portal_portada_tabla" name="Tabla de la pantalla principal">
+        <t t-call="portal.portal_table">
+            <thead>
+                <tr class="active">
+                    <th>Referencia</th>
+                    <th>Fecha del evento</th>
+                    <th>Contacto</th>
+                    <th>Estado</th>
+                    <th t-if="pestana == 'pedidos'"/>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="registros" t-as="registro">
+                    <td><t t-call="enteza_portal_pedidos.portal_portada_enlace"/></td>
+                    <td><t t-esc="registro._enteza_portal_texto_fecha(registro.event_date)"/></td>
+                    <td><t t-esc="registro.partner_id.name"/></td>
+                    <td><t t-call="enteza_portal_pedidos.portal_portada_estado"/></td>
+                    <td t-if="pestana == 'pedidos'" class="text-end">
+                        <t t-call="enteza_portal_pedidos.portal_repetir"/>
+                    </td>
+                </tr>
+            </tbody>
+        </t>
+    </template>
+
+    <template id="portal_portada_tarjetas" name="Tarjetas de la pantalla principal">
+        <div t-foreach="registros" t-as="registro" class="card mb-2">
+            <div class="card-body p-3">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <strong><t t-call="enteza_portal_pedidos.portal_portada_enlace"/></strong>
+                    <span><t t-call="enteza_portal_pedidos.portal_portada_estado"/></span>
+                </div>
+                <div class="small text-muted">
+                    Evento: <t t-esc="registro._enteza_portal_texto_fecha(registro.event_date)"/>
+                    · <t t-esc="registro.partner_id.name"/>
+                </div>
+                <div t-if="pestana == 'pedidos'" class="mt-2">
+                    <t t-call="enteza_portal_pedidos.portal_repetir"/>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="portal_portada_enlace" name="Enlace de un registro">
+        <a t-if="pestana == 'pedidos'" t-attf-href="/my/pedido/#{registro.id}" t-esc="registro.name"/>
+        <a t-else=""
+           t-attf-href="/my/solicitud/#{registro.id}#{'/resumen' if registro.enteza_portal_state != 'composing' else ''}"
+           t-esc="registro.enteza_portal_ref or registro.name"/>
+    </template>
+
+    <template id="portal_portada_estado" name="Estado de un registro">
+        <span class="badge text-bg-light border"
+              t-esc="'Confirmado' if pestana == 'pedidos' else registro._enteza_portal_etiqueta()"/>
+        <span t-if="registro.enteza_portal_cambio_el" class="badge text-bg-warning ms-1">
+            Cambio solicitado
+        </span>
+    </template>
+
+    <!-- Copia las líneas en la solicitud en preparación: por eso pide confirmación. -->
+    <template id="portal_repetir" name="Repetir un pedido">
+        <form t-attf-action="/my/solicitudes/#{registro.id}/repetir" method="post"
+              onsubmit="return confirm('Si ya tienes una solicitud a medio montar, esto reemplazará sus líneas por las de este pedido. ¿Continuar?');">
+            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Repetir</button>
+        </form>
+    </template>
+
+</odoo>

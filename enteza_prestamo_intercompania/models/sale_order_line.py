@@ -119,7 +119,9 @@ class SaleOrderLine(models.Model):
             prestable, almacen_origen = linea._enteza_buscar_prestamista(falta)
             linea.enteza_prestable_otra = prestable
             linea.enteza_almacen_prestamista_id = almacen_origen
-            linea.enteza_origen_prestamo = almacen_origen and _(
+            # `almacen and _()` devolvería el recordset vacío, que en un Char se guarda
+            # como el texto «stock.warehouse()».
+            linea.enteza_origen_prestamo = bool(almacen_origen) and _(
                 '%(compania)s · %(almacen)s',
                 compania=almacen_origen.company_id.display_name,
                 almacen=almacen_origen.display_name,
@@ -172,7 +174,13 @@ class SaleOrderLine(models.Model):
             prestado = motor._prestado_a_terceros(
                 linea.product_id, almacen, linea.start_date, linea.return_date,
             )
-            if not prestado:
+            # Lo que el previsto nativo ya restó por los albaranes de esos préstamos. El
+            # nativo lo calcula hasta `reservation_begin`, no hasta la fecha de inicio.
+            prestado -= motor._salidas_de_prestamo(
+                linea.product_id, almacen, linea.start_date, linea.return_date,
+                pivote=linea.reservation_begin,
+            )
+            if prestado <= 0:
                 continue
 
             # Mismo suelo en cero que aplica el nativo (`max(rentable - alquilado, 0)`):

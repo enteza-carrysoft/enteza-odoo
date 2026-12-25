@@ -24,7 +24,7 @@
         <field name="mode">primary</field>
         <field name="priority">99</field>
         <field name="arch" type="xml">
-            <calendar position="attributes">
+            <xpath expr="//calendar" position="attributes">
                 <attribute name="string">Calendario de eventos</attribute>
                 <attribute name="date_start">event_date</attribute>
                 <attribute name="date_stop"/>
@@ -35,14 +35,19 @@
                      (calendar_arch_parser.js, FIELD_ATTRIBUTE_NAMES), así que no hay que
                      declararlo además como <field>. -->
                 <attribute name="create_name_field">event_calendar_label</attribute>
-            </calendar>
+            </xpath>
 
             <!-- Lugar de entrega justo debajo del cliente: es lo que pidió el cliente.
                  `groups` replica el comportamiento nativo del campo — si el ajuste
                  «Direcciones de cliente» está desactivado, desaparece del popover
                  (ver hooks.py y PRP §10.2). -->
             <field name="partner_id" position="after">
-                <field name="partner_shipping_id" groups="account.group_delivery_invoice_address"/>
+                <!-- Spec 014: el lugar del evento (en una ampliación, el del principal) sustituye
+                     a la dirección de entrega. -->
+                <field name="enteza_lugar_evento" string="Lugar del evento"
+                       invisible="not enteza_lugar_evento"/>
+                <field name="partner_shipping_id" groups="account.group_delivery_invoice_address"
+                       invisible="enteza_lugar_evento"/>
             </field>
         </field>
     </record>

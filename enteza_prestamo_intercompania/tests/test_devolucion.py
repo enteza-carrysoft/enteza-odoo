@@ -18,6 +18,9 @@ class TestDevolucionPrestamo(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Aprobar y devolver exigen ser responsable, también al usuario de sistema.
+        cls.env.user.group_ids += cls.env.ref(
+            'enteza_prestamo_intercompania.group_prestamo_responsable')
 
         cls.receptora = cls.env.company
         cls.prestamista = cls.env['res.company'].create({'name': 'Prestamista Test'})
@@ -48,7 +51,7 @@ class TestDevolucionPrestamo(TransactionCase):
     def _validar(self, albaran):
         for movimiento in albaran.move_ids:
             movimiento.quantity = movimiento.product_uom_qty
-        albaran.picked = True
+        albaran.move_ids.picked = True
         albaran._action_done()
 
     def _prestamo_entregado(self, cantidad=100):
@@ -80,6 +83,7 @@ class TestDevolucionPrestamo(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': inicio,
+            'event_date': inicio.date(),
             'rental_return_date': inicio + timedelta(days=1),
             'order_line': [Command.create({
                 'product_id': self.producto.id,
@@ -138,6 +142,7 @@ class TestDevolucionPrestamo(TransactionCase):
             'company_id': self.prestamista.id,
             'warehouse_id': self.almacen_src.id,
             'rental_start_date': inicio,
+            'event_date': inicio.date(),
             'rental_return_date': inicio + timedelta(days=1),
             'order_line': [Command.create({
                 'product_id': self.producto.id, 'product_uom_qty': 20,

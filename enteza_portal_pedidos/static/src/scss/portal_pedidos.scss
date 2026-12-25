@@ -34,13 +34,11 @@
         white-space: pre-line;
     }
 
-    .enteza_table_wrap {
-        overflow-x: auto;
-    }
-
     .enteza_table {
+        // Sin `overflow` en ningún contenedor: anularía la cabecera pegajosa.
         margin-bottom: 0;
         font-size: 0.85rem;
+        overflow-wrap: anywhere;
 
         thead th {
             position: sticky;
@@ -80,53 +78,44 @@
     &.enteza_disp_dot_grey  { background-color: var(--bs-secondary-bg, #e9ecef); }
 }
 
-// Celda de cantidad (PRP §7, §9.5): compacta, con el chip de redondeo debajo.
-//
-// 🔴 Corregido (2026-08-08, reportado en real): reservar un hueco de altura fija DENTRO del
-// flujo de la celda (`min-height` en `enteza_qty_aviso_slot`) evitaba que la fila cambiase
-// de alto al teclear, pero ese hueco -presente aunque no hubiera aviso- hacía que el
-// contenido de la celda (input + hueco) fuera más alto que el de las celdas vecinas
-// (Ref./Artículo, una sola línea), así que `vertical-align: middle` centraba cosas de
-// distinta altura y el input quedaba visiblemente descuadrado con el resto de la fila.
-//
-// Ahora el aviso es `position: absolute`, fuera del flujo: la celda vuelve a medir lo mismo
-// que sus vecinas (solo el input), así que se alinean igual, y el aviso se pinta como un
-// panel flotante bajo el input -sin empujar ni la fila propia ni las siguientes- cuando
-// aparece.
+// Celda de cantidad. El aviso de caja va fuera del flujo y a la IZQUIERDA del campo: debajo
+// taparía el campo de la fila siguiente, que es donde se va a teclear a continuación.
 .enteza_qty_cell {
     position: relative;
+    display: inline-block;
 
     .enteza_qty_input {
         width: 5rem;
         text-align: right;
-        display: inline-block;
     }
 
-    .enteza_qty_aviso_slot {
-        position: absolute;
-        top: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-        // Por encima de la cabecera pegajosa de la tabla (z-index 15): si la fila está
-        // justo debajo del thead sticky, el panel no debe quedar tapado por él.
-        z-index: 16;
+    .enteza_qty_fuera_caja {
+        border-color: var(--bs-warning, #ffc107);
+        box-shadow: 0 0 0 1px var(--bs-warning, #ffc107);
     }
 
     .enteza_qty_aviso {
+        position: absolute;
+        top: 50%;
+        right: calc(100% + 0.25rem);
+        transform: translateY(-50%);
+        z-index: 10; // bajo la cabecera pegajosa de la tabla (15)
         width: max-content;
         max-width: 12rem;
         line-height: 1.2;
-        background: var(--bs-body-bg, #fff);
-        border: 1px solid var(--bs-danger, #dc3545);
+        background: var(--bs-warning-bg-subtle, #fff3cd);
+        border: 1px solid var(--bs-warning, #ffc107);
         border-radius: 0.25rem;
         padding: 0.25rem 0.4rem;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.15);
     }
 }
 
-.enteza_indicador_guardado {
-    min-width: 8rem;
-    text-align: right;
+@media (max-width: 767.98px) {
+    // Por debajo de 16 px, iOS amplía la página al tocar un campo.
+    .enteza_request_grid .enteza_qty_input,
+    .enteza_request_grid .enteza_search input {
+        font-size: 1rem;
+    }
 }
 
 // Desplegable de faceta (PRP §9.3): construido a mano -no usa el JS de Bootstrap-, así que

@@ -6,9 +6,15 @@ from odoo.tests.common import TransactionCase
 
 class TestRentalBillableDays(TransactionCase):
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Propio y no `base.res_partner_1`: solo existe con datos de demostración.
+        cls.cliente = cls.env["res.partner"].create({"name": "Cliente días facturables"})
+
     def test_draft_rental_order_number_can_be_changed(self):
         order = self.env["sale.order"].with_context(in_rental_app=True).create({
-            "partner_id": self.env.ref("base.res_partner_1").id,
+            "partner_id": self.cliente.id,
         })
         wizard = self.env["rental.order.rename.wizard"].create({
             "order_id": order.id,
@@ -40,7 +46,7 @@ class TestRentalBillableDays(TransactionCase):
         start_date = fields.Datetime.now()
         return_date = start_date + timedelta(days=3)
         order = self.env["sale.order"].with_context(in_rental_app=True).create({
-            "partner_id": self.env.ref("base.res_partner_1").id,
+            "partner_id": self.cliente.id,
             "rental_start_date": start_date,
             "rental_return_date": return_date,
             "rental_billable_days": 1.5,

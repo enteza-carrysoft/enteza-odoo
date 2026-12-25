@@ -1,262 +1,169 @@
 <templates xml:space="preserve">
     <t t-name="enteza_portal_pedidos.RequestGrid">
         <div class="enteza_request_grid" t-ref="root">
+            <div t-if="state.cargando" class="text-center p-5">
+                <i class="fa fa-spinner fa-spin fa-2x" role="img" aria-label="Cargando"/>
+                <p class="mt-2">Cargando catálogo…</p>
+            </div>
+            <div t-elif="state.error" class="alert alert-danger" t-esc="state.error"/>
 
-            <t t-if="state.cargando">
-                <div class="text-center p-5">
-                    <i class="fa fa-spinner fa-spin fa-2x" role="img" aria-label="Cargando"/>
-                    <p class="mt-2">Cargando catálogo...</p>
-                </div>
-            </t>
-
-            <t t-elif="state.error">
-                <div class="alert alert-danger" t-esc="state.error"/>
+            <t t-elif="state.repasando">
+                <div t-if="state.mensaje" class="alert alert-danger enteza_mensaje" role="alert"
+                     t-esc="state.mensaje.texto"/>
+                <SubmitReview order="state.order" articulos="articulosRepaso" avisos="avisos"
+                              total="state.order.mostrar_importes ? importeTotal : undefined"
+                              nota="state.nota" enviando="state.ocupado"
+                              onNota="(texto) => this.onNota(texto)"
+                              onConfirmar="() => this.onConfirmarEnvio()"
+                              onVolver="() => this.onSeguirEditando()"/>
             </t>
 
             <t t-else="">
-                <!-- Bloque superior fijo (PRP §9.2): toolbar + avisos + cabecera + filtros,
-                     TODO dentro de un único `position: sticky` (ver portal_pedidos.scss).
-                     Antes cada banda era sticky por su cuenta con un `top` sumado a mano en
-                     rem, y en cuanto la cabecera creció (fecha del evento, «ajustar»,
-                     almacén, comentario) esas sumas dejaron de cuadrar: la banda de
-                     filtros -con el buscador- se quedaba tapada bajo la cabecera. Con un
-                     solo bloque, el navegador coloca todo bien sin necesidad de medir nada
-                     a mano. -->
+                <!-- Fechas, avisos y comentario se van con el scroll: en un móvil, fijos,
+                     taparían la lista (AC20). -->
+                <EventDates order="state.order" disabled="state.ocupado"
+                            onGuardar="(header) => this.guardarFechas(header)"/>
+                <div t-if="avisos.length" class="alert alert-warning" role="status">
+                    <div t-foreach="avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
+                </div>
+                <div t-if="state.borrador"
+                     class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Encontramos cambios sin guardar de una sesión anterior.</span>
+                    <span class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-primary"
+                                t-on-click="onRecuperarBorrador">Recuperar</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                t-on-click="onDescartarBorrador">Descartar</button>
+                    </span>
+                </div>
+                <div t-if="state.extraLines.length" class="alert alert-light border">
+                    <strong>Añadido por tu comercial:</strong>
+                    <div t-foreach="state.extraLines" t-as="extra" t-key="extra_index">
+                        <t t-esc="extra.name"/> · <t t-esc="formatQty(extra.qty)"/>
+                    </div>
+                </div>
+
+                <!-- Un solo bloque fijo: el navegador lo coloca sin sumar alturas a mano. -->
                 <div class="enteza_sticky_top" t-ref="stickyTop">
-                <!-- Barra de acciones -->
-                <div class="enteza_toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h4 class="mb-0">
-                        <t t-esc="state.order.ref || 'Borrador'"/>
-                    </h4>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="small text-muted enteza_indicador_guardado"
-                              t-esc="indicadorGuardado"/>
-                        <button type="button" class="btn btn-outline-secondary"
-                                t-on-click="onCancelar" t-att-disabled="state.enviando">
-                            Cancelar
-                        </button>
-                        <button type="button" class="btn btn-outline-primary"
-                                t-on-click="onGuardar"
-                                t-att-disabled="state.guardandoManual or state.enviando">
-                            <t t-if="state.guardandoManual">Guardando...</t>
-                            <t t-else="">Guardar</t>
-                        </button>
-                        <button type="button" class="btn btn-primary"
-                                t-on-click="onEnviar" t-att-disabled="state.enviando">
-                            <t t-if="state.enviando">Enviando...</t>
-                            <t t-else="">Enviar solicitud</t>
-                        </button>
-                    </div>
-                </div>
-
-                <t t-if="state.mensaje">
-                    <div class="alert enteza_mensaje mt-2"
-                         t-att-class="{
-                            'alert-success': state.mensaje.tipo === 'success',
-                            'alert-danger': state.mensaje.tipo === 'danger'
-                         }"
-                         t-esc="state.mensaje.texto"/>
-                </t>
-
-                <t t-if="state.avisos.length">
-                    <div class="alert alert-warning mt-2">
-                        <t t-foreach="state.avisos" t-as="aviso" t-key="aviso_index">
-                            <div t-esc="aviso"/>
-                        </t>
-                    </div>
-                </t>
-
-                <!-- Borrador local recuperable (PRP v2 §F2): red de seguridad si un
-                     guardado falló a medio camino en una sesión anterior. -->
-                <t t-if="state.borrador">
-                    <div class="alert alert-info mt-2 d-flex justify-content-between align-items-center">
-                        <span>Encontramos cambios sin guardar de una sesión anterior.</span>
-                        <span class="d-flex gap-2">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div>
+                            <strong t-esc="state.order.ref || 'Solicitud nueva'"/>
+                            · <t t-esc="idsConCantidad.length"/> artículos
+                            <t t-if="state.order.mostrar_importes">
+                                · <t t-esc="importeTotal"/> (sin IVA)
+                            </t>
+                            <span class="small text-muted ms-2" role="status"
+                                  t-esc="indicadorGuardado"/>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-link text-muted"
+                                    t-on-click="onCancelar" t-att-disabled="state.ocupado">
+                                Descartar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    t-on-click="onGuardar"
+                                    t-att-disabled="state.ocupado or state.estadoGuardado === 'guardando'">
+                                Guardar
+                            </button>
                             <button type="button" class="btn btn-sm btn-primary"
-                                    t-on-click="onRecuperarBorrador">Recuperar</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary"
-                                    t-on-click="onDescartarBorrador">Descartar</button>
-                        </span>
-                    </div>
-                </t>
-
-                <!-- Cabecera del pedido (PRP §9.2: fija; PRP v2 D2/D3): una sola fecha, el
-                     resto se deriva. Sin selector de almacén: es el de la ficha del
-                     cliente. -->
-                <div class="enteza_header row gy-2 align-items-end my-2">
-                    <div class="col-auto">
-                        <label class="form-label small mb-0">¿Qué día es el evento?</label>
-                        <input type="date" class="form-control form-control-sm"
-                               t-att-value="state.eventDateInput"
-                               t-on-change="(ev) => this.onEventDateChange(ev.target.value)"/>
-                    </div>
-                    <t t-if="state.order.pickup_date and !state.ajustando">
-                        <div class="col-auto">
-                            <div class="small text-muted">
-                                Te lo llevamos el <t t-esc="formatoFechaCorta(state.order.pickup_date)"/>
-                                y lo recogemos el <t t-esc="formatoFechaCorta(state.order.return_date)"/>.
-                                <a href="#" t-on-click.prevent="onAjustarAbrir">ajustar</a>
-                            </div>
-                        </div>
-                    </t>
-                    <t t-if="state.ajustando">
-                        <div class="col-auto">
-                            <label class="form-label small mb-0">Entrega</label>
-                            <input type="date" class="form-control form-control-sm"
-                                   t-model="state.pickupInput"/>
-                        </div>
-                        <div class="col-auto">
-                            <label class="form-label small mb-0">Retirada</label>
-                            <input type="date" class="form-control form-control-sm"
-                                   t-model="state.returnInput"/>
-                        </div>
-                        <div class="col-auto d-flex gap-1">
-                            <button type="button" class="btn btn-sm btn-primary"
-                                    t-on-click="onAjustarConfirmar">Aplicar</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary"
-                                    t-on-click="onAjustarCancelar">Cancelar</button>
-                        </div>
-                        <div class="col-12">
-                            <a href="#" class="small" t-on-click.prevent="onUsarFechasAutomaticas">
-                                Usar fechas automáticas (día antes / día después del evento)
-                            </a>
-                        </div>
-                    </t>
-                    <t t-if="state.order.warehouse_name">
-                        <div class="col-auto">
-                            <div class="small text-muted">
-                                Se sirve desde: <strong t-esc="state.order.warehouse_name"/>
-                            </div>
-                        </div>
-                    </t>
-                    <div class="col text-end">
-                        <div class="fw-bold">
-                            <t t-esc="lineCount"/> líneas ·
-                            <t t-esc="this.formatoMoneda(state.totals.untaxed)"/>
-                            (sin IVA)
-                            <t t-if="state.totals.provisional">
-                                <span class="text-muted small">estimado</span>
-                            </t>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small mb-0">
-                            Comentario para el comercial (opcional)
-                        </label>
-                        <textarea class="form-control form-control-sm" rows="2"
-                                  t-model="state.customerNote"
-                                  t-on-blur="() => this._guardarHeaderAhora()"/>
-                    </div>
-                </div>
-
-                <FilterBar filters="state.filters"
-                           categories="state.categories"
-                           facets="state.facets"
-                           categoryOptionCount="(id) => this.categoryOptionCount(id)"
-                           facetOptionCount="(facetId, tagId) => this.facetOptionCount(facetId, tagId)"
-                           semaforoActivo="!!state.order.semaforo_activo"
-                           onTextChange="(texto) => this.onTextChange(texto)"
-                           onCategoryChange="(ids) => this.onCategoryChange(ids)"
-                           onFacetChange="(facetId, ids) => this.onFacetChange(facetId, ids)"
-                           onToggleChange="(clave, valor) => this.onToggleChange(clave, valor)"
-                           onClearAll="() => this.onClearAllFilters()"/>
-
-                <t t-if="state.filters.onlyHabitual or state.filters.text or state.filters.categoryIds.length">
-                    <div class="small mb-2">
-                        <a href="#" t-on-click.prevent="onVerTodoElCatalogo">Ver todo el catálogo</a>
-                    </div>
-                </t>
-                </div>
-
-                <!-- Rejilla (PRP §9.2: cabecera de tabla fija) -->
-                <div class="enteza_table_wrap">
-                    <table class="table table-sm enteza_table">
-                        <thead>
-                            <tr>
-                                <th>Ref.</th>
-                                <th>Artículo</th>
-                                <t t-if="state.order.semaforo_activo">
-                                    <th class="text-center">Disp.</th>
-                                </t>
-                                <th class="text-center">Uds./caja</th>
-                                <th class="text-center">Cantidad</th>
-                                <th class="text-center">Cajas</th>
-                                <th class="text-end">Importe</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <t t-foreach="renderedProductIds" t-as="productId" t-key="productId">
-                                <t t-set="producto" t-value="this._productsById.get(productId)"/>
-                                <tr>
-                                    <td t-esc="producto.code"/>
-                                    <td t-esc="producto.name"/>
-                                    <t t-if="state.order.semaforo_activo">
-                                        <td class="text-center">
-                                            <AvailabilityDot color="state.availability[productId]"/>
-                                        </td>
-                                    </t>
-                                    <td class="text-center">
-                                        <t t-if="producto.box">
-                                            <t t-esc="producto.box"/>
-                                        </t>
-                                        <t t-else="">—</t>
-                                    </td>
-                                    <td class="text-center">
-                                        <QtyCell productId="productId"
-                                                 qty="state.lines[productId] || 0"
-                                                 box="producto.box"
-                                                 disabled="state.enviando"
-                                                 onChange="(pid, qty) => this.onQtyChange(pid, qty)"/>
-                                    </td>
-                                    <td class="text-center">
-                                        <t t-if="producto.box and state.lines[productId]">
-                                            <t t-esc="Math.round((state.lines[productId] / producto.box) * 100) / 100"/>
-                                        </t>
-                                        <t t-else="">—</t>
-                                    </td>
-                                    <td class="text-end">
-                                        <t t-if="state.lines[productId]">
-                                            <t t-esc="this.formatoMoneda((state.lines[productId] || 0) * producto.price)"/>
-                                        </t>
-                                        <t t-else="">—</t>
-                                    </td>
-                                </tr>
-                            </t>
-                            <t t-if="!state.visibleProductIds.length">
-                                <tr>
-                                    <td colspan="7" class="text-center text-muted p-4">
-                                        Ningún artículo coincide con los filtros aplicados.
-                                    </td>
-                                </tr>
-                            </t>
-                        </tbody>
-                    </table>
-                    <t t-if="hayMasFilas">
-                        <div class="text-center p-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm"
-                                    t-on-click="onMostrarMas">
-                                Mostrar <t t-esc="Math.min(60, filasRestantes)"/> más
-                                (quedan <t t-esc="filasRestantes"/>)
+                                    t-on-click="onRepasar" t-att-disabled="state.ocupado">
+                                Enviar solicitud
                             </button>
                         </div>
-                    </t>
+                    </div>
+                    <div t-if="state.mensaje" class="alert alert-danger enteza_mensaje py-2" role="alert"
+                         t-esc="state.mensaje.texto"/>
+                    <FilterBar filters="state.filters"
+                               categories="state.categories"
+                               facets="state.facets"
+                               categoryOptionCount="(id) => this.categoryOptionCount(id)"
+                               facetOptionCount="(facetId, tagId) => this.facetOptionCount(facetId, tagId)"
+                               semaforoActivo="!!state.order.semaforo_activo"
+                               onTextChange="(text) => this.cambiarFiltro('text', text)"
+                               onCategoryChange="(categoryIds) => this.cambiarFiltro('categoryIds', categoryIds)"
+                               onFacetChange="(facetId, ids) => this.onFacetChange(facetId, ids)"
+                               onToggleChange="(clave, valor) => this.cambiarFiltro(clave, valor)"
+                               onClearAll="() => this.onClearAllFilters()"/>
                 </div>
 
-                <!-- Pie (PRP §9.2: fijo) -->
-                <div class="enteza_footer d-flex justify-content-between align-items-center small text-muted">
+                <table class="table table-sm enteza_table">
+                    <thead>
+                        <tr>
+                            <th class="d-none d-md-table-cell">Ref.</th>
+                            <th>Artículo</th>
+                            <th t-if="state.order.semaforo_activo" class="text-center">Disp.</th>
+                            <th class="text-center d-none d-md-table-cell">Uds./caja</th>
+                            <th class="text-center">Cantidad</th>
+                            <th class="text-center d-none d-md-table-cell">Cajas</th>
+                            <th t-if="state.order.mostrar_importes"
+                                class="text-end d-none d-md-table-cell">Importe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="renderedProductIds" t-as="productId" t-key="productId">
+                            <t t-set="producto" t-value="this.productsById.get(productId)"/>
+                            <td class="d-none d-md-table-cell" t-esc="producto.code"/>
+                            <td>
+                                <t t-esc="producto.name"/>
+                                <div class="d-md-none small text-muted">
+                                    <t t-esc="producto.code"/>
+                                    <t t-if="producto.box"> · caja de <t t-esc="formatQty(producto.box)"/></t>
+                                </div>
+                            </td>
+                            <td t-if="state.order.semaforo_activo" class="text-center">
+                                <AvailabilityDot color="state.availability[productId]"/>
+                            </td>
+                            <td class="text-center d-none d-md-table-cell"
+                                t-esc="producto.box ? formatQty(producto.box) : '—'"/>
+                            <td class="text-center">
+                                <QtyCell productId="productId"
+                                         qty="state.lines[productId] || 0"
+                                         box="producto.box"
+                                         label="producto.name"
+                                         disabled="state.ocupado"
+                                         onChange="(pid, qty) => this.onQtyChange(pid, qty)"/>
+                            </td>
+                            <td class="text-center d-none d-md-table-cell"
+                                t-esc="producto.box and state.lines[productId] ? formatQty(state.lines[productId] / producto.box) : '—'"/>
+                            <td t-if="state.order.mostrar_importes"
+                                class="text-end d-none d-md-table-cell" t-esc="importeLinea(productId)"/>
+                        </tr>
+                        <tr t-if="!state.visibleProductIds.length">
+                            <td colspan="7" class="text-center text-muted p-4">
+                                Ningún artículo coincide con los filtros.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div t-if="filasRestantes" class="text-center p-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                            t-on-click="onMostrarMas">
+                        Mostrar <t t-esc="siguientesFilas"/> más (quedan <t t-esc="filasRestantes"/>)
+                    </button>
+                </div>
+
+                <div class="my-3">
+                    <label class="form-label" for="enteza_nota">Comentario para tu comercial (opcional)</label>
+                    <textarea class="form-control" id="enteza_nota" rows="2" maxlength="5000"
+                              t-model="state.nota" t-on-blur="onNotaBlur"/>
+                </div>
+
+                <div class="enteza_footer d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
                     <span>
-                        <t t-esc="visibleCount"/> de <t t-esc="totalCount"/> artículos
+                        <t t-esc="state.visibleProductIds.length"/> de
+                        <t t-esc="state.products.length"/> artículos
+                        <button t-if="hayFiltros" type="button"
+                                class="btn btn-link btn-sm p-0 ms-2 align-baseline"
+                                t-on-click="onVerTodoElCatalogo">Ver todo el catálogo</button>
                     </span>
-                    <t t-if="hiddenWithQtyCount">
-                        <span class="text-warning">
-                            ⚠
-                            <t t-esc="hiddenWithQtyCount"/>
-                            <t t-if="hiddenWithQtyCount == 1">línea con cantidad está oculta</t>
-                            <t t-else="">líneas con cantidad están ocultas</t>
-                            por el filtro -
-                            <a href="#" t-on-click.prevent="onClearAllFilters">verlas</a>
-                        </span>
-                    </t>
+                    <span t-if="ocultasConCantidad" class="text-body">
+                        <t t-esc="ocultasConCantidad"/>
+                        <t t-if="ocultasConCantidad === 1"> artículo pedido no se ve</t>
+                        <t t-else=""> artículos pedidos no se ven</t>
+                        con estos filtros.
+                        <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                                t-on-click="onVerConCantidad">Ver lo que he pedido</button>
+                    </span>
                 </div>
             </t>
         </div>

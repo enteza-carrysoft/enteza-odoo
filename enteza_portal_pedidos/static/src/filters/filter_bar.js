@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, useState } from "@odoo/owl";
+import { Component, onWillUpdateProps, useState } from "@odoo/owl";
 import { FacetDropdown } from "./facet_dropdown";
 import { ActiveChips } from "./active_chips";
 
@@ -32,6 +32,13 @@ export class FilterBar extends Component {
     setup() {
         this.state = useState({ textoLocal: this.props.filters.text || "" });
         this._debounceTimer = null;
+        // «Verlas» y «Ver todo el catálogo» borran la búsqueda desde fuera.
+        onWillUpdateProps((siguiente) => {
+            if (this.props.filters.text && !siguiente.filters.text) {
+                clearTimeout(this._debounceTimer);
+                this.state.textoLocal = "";
+            }
+        });
     }
 
     onInputTexto(ev) {

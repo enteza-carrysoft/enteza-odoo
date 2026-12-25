@@ -1,0 +1,72 @@
+{
+  "spec_id": "011-portal-pedidos-v3",
+  "title": "Portal de pedidos de alquiler: corrección y mejora de uso para cliente y comercial",
+  "mode": "create",
+  "phase": "WRITE_CODE",
+  "created_at": "2026-12-24T16:48:00.929Z",
+  "clarify": {
+    "licensed": "enterprise",
+    "target_version": "19.0",
+    "security": {
+      "groups": "Sin grupos nuevos: portal (cliente con enteza_portal_pedidos_ok) y comerciales existentes",
+      "acl": "Asistente de devolución: solo comerciales (sales_team.group_sale_salesman)",
+      "record_rules": "Sin reglas nuevas; propiedad por commercial_partner_id en el controlador y reglas nativas de sale.order",
+      "sudo": "Solo tras comprobar la propiedad de la solicitud",
+      "public_routes": "Ninguna; todas auth=user"
+    },
+    "translations": [],
+    "at": "2026-12-24T16:53:15.032Z"
+  },
+  "modules": [
+    "enteza_portal_pedidos"
+  ],
+  "approvals": {
+    "READ_SPEC": {
+      "at": "2026-12-24T16:54:51.768Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "1c8763cd449a2998ee2eced4802bebad4fbdebdd74b36e440e5a40aae32be0d8",
+      "spec_hash": "743310f09403c3e94a446db85d96b8f41d8e44092c5afbd31a37df259a5a081f"
+    },
+    "ARCHITECTURE": {
+      "at": "2026-12-24T16:57:57.729Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "61b3f53fc3d58345a594e60768b03d1a7413cd017e06e9a4bfe75433205f884a",
+      "spec_hash": "743310f09403c3e94a446db85d96b8f41d8e44092c5afbd31a37df259a5a081f",
+      "test_plan_skeleton": "63c6fed3589d2cde5a2fcf7513065bebee77075a97046296873a927919e7fc64"
+    }
+  },
+  "failures": 0,
+  "consecutive_failures": 0,
+  "iterations": 0,
+  "require_diagnosis": false,
+  "checkpoints": [
+    "cp-my1t3a9s"
+  ],
+  "active_checkpoint": "cp-my1t3a9s",
+  "verdict": null,
+  "history": [
+    {
+      "phase": "CLARIFY",
+      "at": "2026-12-24T16:48:00.929Z"
+    },
+    {
+      "phase": "READ_SPEC",
+      "at": "2026-12-24T16:54:05.883Z"
+    },
+    {
+      "phase": "ARCHITECTURE",
+      "at": "2026-12-24T16:54:51.769Z"
+    },
+    {
+      "phase": "WRITE_CODE",
+      "at": "2026-12-24T16:57:57.733Z"
+    }
+  ],
+  "updated_at": "2026-12-24T17:12:00.356Z",
+  "spec_loaded": "2026-12-24T16:54:14.490Z",
+  "handoff_at": "2026-12-24T17:12:00.356Z"
+}

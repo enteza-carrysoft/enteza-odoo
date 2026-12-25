@@ -1,4 +1,4 @@
-"""Cajas y múltiplos (PRP §7, §15). No ejecutados: ver README del módulo."""
+"""Cajas y múltiplos (PRP §7, §15)."""
 from odoo.tests.common import TransactionCase, tagged
 
 

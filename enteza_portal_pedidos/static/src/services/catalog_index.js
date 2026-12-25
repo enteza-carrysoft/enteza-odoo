@@ -12,7 +12,7 @@
 // Rango Unicode de las marcas diacriticas combinantes (U+0300-U+036F). Escape \uXXXX
 // explicito a proposito: un caracter combinante crudo dentro del fichero fuente es fragil
 // (depende de que el editor/terminal que lo escriba no lo normalice), un escape ASCII no.
-const DIACRITICOS = /[̀-ͯ]/g;
+const DIACRITICOS = /[\u0300-\u036f]/g;
 
 /** Minúsculas y sin acentos, para que «bambu» encuentre «Bambú» (PRP §9.3). */
 export function normalizeText(texto) {
@@ -41,18 +41,4 @@ export function matchesText(producto, textIndex, palabras) {
     }
     const pajar = textIndex.get(producto.id) || "";
     return palabras.every((palabra) => pajar.includes(palabra));
-}
-
-/** `{tagId: Set(productId...)}`, para contar opciones de faceta sin recorrer todo. */
-export function buildTagIndex(products) {
-    const indice = new Map();
-    for (const producto of products) {
-        for (const tagId of producto.tag_ids || []) {
-            if (!indice.has(tagId)) {
-                indice.set(tagId, new Set());
-            }
-            indice.get(tagId).add(producto.id);
-        }
-    }
-    return indice;
 }

@@ -12,3 +12,4 @@ from . import test_desbloqueo
 from . import test_ampliacion
 from . import test_albaran_unico
 from . import test_informes_ampliacion
+from . import test_lugar_evento

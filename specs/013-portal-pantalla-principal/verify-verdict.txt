@@ -1,0 +1,2 @@
+FAILED 2026-12-25T15:59:58.804Z
+Verificación incompleta (5 filas de pantalla) y decisión del usuario 2026-12-25: con «Mostrar importes» apagado, el correo nativo de un mensaje manual del comercial en una solicitud tampoco debe llevar importes.

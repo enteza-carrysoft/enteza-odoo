@@ -15,6 +15,10 @@
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
                 <page string="Portal de pedidos" name="enteza_portal_pedidos">
+                    <div class="alert alert-warning" role="alert"
+                         invisible="not enteza_portal_aviso_config">
+                        <field name="enteza_portal_aviso_config" nolabel="1"/>
+                    </div>
                     <group>
                         <field name="enteza_portal_pedidos_ok"/>
                         <field name="enteza_portal_warehouse_id"/>

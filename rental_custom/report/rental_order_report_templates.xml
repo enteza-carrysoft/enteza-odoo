@@ -12,11 +12,37 @@
                position="attributes">
             <attribute name="t-foreach">doc._enteza_pickup_lines()</attribute>
         </xpath>
-        <xpath expr="//thead/tr/th[normalize-space()='Pickedup']" position="before">
+        <!-- Por posición y no por texto: el arch llega traducido («Recogido» en es_ES). Es la
+             4.ª columna: Description, Pickup Date, Expected Return, Pickedup, Returned. -->
+        <xpath expr="//thead/tr/th[4]" position="before">
             <th class="text-end">Pedido</th>
         </xpath>
         <xpath expr="//td[span[@t-field='line.qty_delivered']]" position="before">
             <td class="text-end"><span t-out="line._enteza_envase_label()"/></td>
+        </xpath>
+    </template>
+    <!-- Spec 014, AC12: con lugar, «Lugar del evento» sustituye a la dirección de envío. La de
+         facturación se mantiene si es distinta del cliente. -->
+    <template id="report_rental_order_document_lugar"
+              inherit_id="sale_renting.report_rental_order_document">
+        <xpath expr="//t[t[@t-set='information_block']]" position="attributes">
+            <attribute name="t-if">not doc._enteza_lugar_evento() and (doc.partner_shipping_id == doc.partner_invoice_id and doc.partner_invoice_id != doc.partner_id or doc.partner_shipping_id != doc.partner_invoice_id)</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('page')]" position="before">
+            <t t-if="doc._enteza_lugar_evento() and doc.partner_invoice_id != doc.partner_id">
+                <t t-set="information_block">
+                    <strong>Dirección de facturación:</strong>
+                    <span t-field="doc.partner_invoice_id"
+                          t-options='{"widget": "contact", "fields": ["address", "name", "phone"], "no_marker": True, "phone_icons": True}'/>
+                </t>
+            </t>
+        </xpath>
+        <xpath expr="//div[@id='informations']" position="inside">
+            <t t-set="enteza_lugar" t-value="doc._enteza_lugar_evento()"/>
+            <div t-if="enteza_lugar" class="col" name="enteza_lugar_evento">
+                <strong>Lugar del evento:</strong>
+                <div t-out="enteza_lugar.display_name"/>
+            </div>
         </xpath>
     </template>
 </odoo>

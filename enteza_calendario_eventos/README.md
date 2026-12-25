@@ -121,3 +121,9 @@ entorno con `odoo-bin --test-enable` (ver limitación abajo).
 
 No existe instancia de pruebas ni acceso a CLI. Hasta que Xtendoo facilite la staging, este
 módulo está **validado por sintaxis, no ejecutado**.
+
+## Lugar del evento (19.0.1.3.0)
+
+Si el pedido tiene **lugar del evento** (catálogo de `rental_custom`), la etiqueta y la ventana
+flotante muestran «nombre · localidad» en vez de la dirección de entrega. En una ampliación, el
+lugar del pedido principal. Sin lugar, todo sigue como antes.

@@ -1,94 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- `_enteza_portal_textos_fechas` da las fechas en hora local: los campos están en UTC. -->
     <data noupdate="1">
 
-        <!--
-            Aviso al comercial asignado (PRP §4.1 punto 8, §10.1). Se envía además del
-            mensaje en el chatter y la actividad, solo si
-            `res.company.enteza_portal_aviso_email` está activo. `auto_delete` porque no
-            hace falta guardar el correo enviado: la traza ya queda en el chatter del pedido.
-        -->
         <record id="mail_template_portal_solicitud_comercial" model="mail.template">
             <field name="name">Portal: nueva solicitud de pedido</field>
             <field name="model_id" ref="sale.model_sale_order"/>
             <field name="subject">Nueva solicitud de pedido: {{ object.enteza_portal_ref or object.name }}</field>
-            <field name="email_from">{{ (object.company_id.email or user.email) }}</field>
-            <field name="email_to">{{ object.user_id.email or '' }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.user_id.partner_id.id }}</field>
+            <!-- Sin esto la 19 ignora `partner_to` y escribe al cliente del pedido. -->
+            <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
 <div style="margin: 0px; padding: 0px; font-family: sans-serif;">
+    <t t-set="fechas" t-value="object._enteza_portal_textos_fechas()"/>
     <p>Hola <t t-out="object.user_id.name or ''"/>,</p>
     <p>
-        El cliente <strong t-out="object.partner_id.display_name"/> ha enviado una solicitud
-        de pedido desde el portal: <strong t-out="object.enteza_portal_ref or object.name"/>.
+        <strong t-out="object.partner_id.display_name"/> ha enviado la solicitud
+        <strong t-out="object.enteza_portal_ref or object.name"/> desde el portal.
     </p>
     <ul>
-        <li>Fecha del evento: <t t-out="object.event_date"/></li>
-        <li>Entrega: <t t-out="object.rental_start_date"/></li>
-        <li>Retirada: <t t-out="object.rental_return_date"/></li>
-        <li>Líneas: <t t-out="len(object.order_line)"/></li>
-        <li>
-            Importe (sin IVA): <t t-out="'%.2f' % object.amount_untaxed"/>
-            <t t-out="object.currency_id.symbol"/>
-        </li>
+        <li>Evento: <t t-out="fechas['evento']"/></li>
+        <li>Entrega: <t t-out="fechas['entrega']"/></li>
+        <li>Retirada: <t t-out="fechas['retirada']"/></li>
+        <li>Artículos: <t t-out="object.enteza_portal_line_count"/></li>
     </ul>
-    <t t-if="object.enteza_portal_customer_note">
-        <p>
-            <strong>Comentario del cliente:</strong><br/>
-            <t t-out="object.enteza_portal_customer_note"/>
-        </p>
-    </t>
-    <p>Revísala en Alquiler → Solicitudes de clientes.</p>
+    <p t-if="object.enteza_portal_falta_material">
+        <strong>Hay artículos sin disponibilidad completa.</strong>
+    </p>
+    <p t-if="object.enteza_portal_customer_note">
+        <strong>Comentario del cliente:</strong><br/>
+        <t t-out="object.enteza_portal_customer_note"/>
+    </p>
+    <p style="margin: 16px 0px;">
+        <a t-att-href="'%s/mail/view?model=sale.order&amp;res_id=%s' % (object.get_base_url(), object.id)"
+           style="background-color: #714B67; padding: 8px 16px; text-decoration: none; color: #fff; border-radius: 5px;">Revisar la solicitud</a>
+    </p>
 </div>
             </field>
         </record>
 
-        <!--
-            Aviso al cliente de que hay una contrapropuesta esperándole (PRP v2 §8.2). Sin
-            esto, la única forma de enterarse era volver a entrar en el portal por su cuenta
-            -el chatter ya lo tiene, pero antes de esta versión el cliente ni siquiera era
-            seguidor del pedido, así que ni eso le llegaba.
-        -->
         <record id="mail_template_portal_contrapropuesta" model="mail.template">
-            <field name="name">Portal: contrapropuesta del comercial</field>
+            <field name="name">Portal: propuesta del comercial</field>
             <field name="model_id" ref="sale.model_sale_order"/>
-            <field name="subject">Tenemos una propuesta para tu solicitud: {{ object.enteza_portal_ref or object.name }}</field>
-            <field name="email_from">{{ (object.company_id.email or user.email) }}</field>
-            <field name="email_to">{{ object.partner_id.email or '' }}</field>
+            <field name="subject">Tenemos una propuesta para tu solicitud {{ object.enteza_portal_ref or object.name }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <!-- Sin esto la 19 ignora `partner_to` y escribe al cliente del pedido. -->
+            <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
 <div style="margin: 0px; padding: 0px; font-family: sans-serif;">
     <p>Hola <t t-out="object.partner_id.name or ''"/>,</p>
     <p>
-        Hemos revisado tu solicitud <strong t-out="object.enteza_portal_ref or object.name"/>
-        y te proponemos algunos cambios en las cantidades, según la disponibilidad real para
-        tu evento.
+        Hemos revisado tu solicitud <strong t-out="object.enteza_portal_ref or object.name"/>.
+        Puedes ver qué te proponemos y aceptarlo o pedirnos cambios.
     </p>
-    <p>Entra en tu cuenta para ver el detalle y decidir si la aceptas o nos escribes.</p>
+    <p style="margin: 16px 0px;">
+        <a t-att-href="object._enteza_portal_url_absoluta()"
+           style="background-color: #714B67; padding: 8px 16px; text-decoration: none; color: #fff; border-radius: 5px;">Ver la propuesta</a>
+    </p>
 </div>
             </field>
         </record>
 
-        <!--
-            Aviso al cliente de que su solicitud vuelve a estar editable (PRP v2 §8.1/§8.2,
-            botón «Devolver al cliente» del comercial).
-        -->
         <record id="mail_template_portal_devuelta" model="mail.template">
             <field name="name">Portal: solicitud devuelta para editar</field>
             <field name="model_id" ref="sale.model_sale_order"/>
-            <field name="subject">Puedes editar tu solicitud: {{ object.enteza_portal_ref or object.name }}</field>
-            <field name="email_from">{{ (object.company_id.email or user.email) }}</field>
-            <field name="email_to">{{ object.partner_id.email or '' }}</field>
+            <field name="subject">Revisa tu solicitud {{ object.enteza_portal_ref or object.name }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <!-- Sin esto la 19 ignora `partner_to` y escribe al cliente del pedido. -->
+            <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
 <div style="margin: 0px; padding: 0px; font-family: sans-serif;">
     <p>Hola <t t-out="object.partner_id.name or ''"/>,</p>
     <p>
-        Tu comercial te ha devuelto la solicitud
-        <strong t-out="object.enteza_portal_ref or object.name"/> para que la revises o la
-        completes antes de que la valoremos otra vez.
+        Tu comercial te pide que revises la solicitud
+        <strong t-out="object.enteza_portal_ref or object.name"/> y la vuelvas a enviar:
     </p>
-    <p>Entra en tu cuenta para editarla cuando quieras.</p>
+    <!-- El motivo es el último mensaje visible de la conversación. -->
+    <t t-set="mensajes" t-value="object._enteza_portal_mensajes()"/>
+    <blockquote t-if="mensajes" t-out="mensajes[0]['body']"/>
+    <p style="margin: 16px 0px;">
+        <a t-att-href="object._enteza_portal_url_absoluta()"
+           style="background-color: #714B67; padding: 8px 16px; text-decoration: none; color: #fff; border-radius: 5px;">Revisar mi solicitud</a>
+    </p>
 </div>
             </field>
         </record>

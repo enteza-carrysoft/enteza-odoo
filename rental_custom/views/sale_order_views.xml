@@ -27,6 +27,17 @@ License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html). -->
                      el calendario de eventos no coloca el pedido. -->
                 <field name="event_date" required="1" />
         	<field name="place_number" />
+                <!-- Spec 014: datos del evento. -->
+                <field name="enteza_lugar_id" invisible="not is_rental_order"
+                       options="{'no_quick_create': True}"/>
+                <field name="enteza_tipo_evento_id" invisible="not is_rental_order"
+                       options="{'no_create': True, 'no_open': True}"/>
+                <field name="enteza_hora_evento" invisible="not is_rental_order"
+                       placeholder="HH:MM"/>
+                <field name="enteza_hora_entrega" invisible="not is_rental_order"
+                       placeholder="HH:MM"/>
+                <field name="enteza_hora_recogida" invisible="not is_rental_order"
+                       placeholder="HH:MM"/>
             </xpath>
             <xpath expr="//field[@name='rental_return_date']" position="after">
                 <field name="rental_billable_days"
@@ -40,6 +51,20 @@ License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html). -->
                 <div class="alert alert-warning mb-0" role="alert" invisible="not compensation_order_ids">
                     Hay material de este alquiler no devuelto, facturado como venta en:
                     <field name="compensation_order_ids" widget="many2many_tags" readonly="1"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="after">
+                <div class="alert alert-warning mb-2" role="alert"
+                     invisible="not is_rental_order or not enteza_avisos_evento">
+                    <field name="enteza_avisos_evento" readonly="1" nolabel="1"/>
+                </div>
+            </xpath>
+            <!-- Datos del lugar, bajo la cabecera. -->
+            <xpath expr="//notebook" position="before">
+                <field name="enteza_lugar_evento" invisible="1"/>
+                <div name="enteza_lugar_resumen" class="mb-3"
+                     invisible="not is_rental_order or not enteza_lugar_evento">
+                    <field name="enteza_lugar_resumen" readonly="1" nolabel="1"/>
                 </div>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="after">

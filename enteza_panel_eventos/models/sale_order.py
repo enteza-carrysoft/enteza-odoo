@@ -255,14 +255,13 @@ class SaleOrder(models.Model):
                 if not linea.display_type and linea.product_id:
                     unidades[str(linea.product_id.id)] += linea.product_uom_qty
 
+            lugar = pedido._enteza_lugar_evento()
             filas.append({
                 'id': pedido.id,
                 'nombre': pedido.name,
                 'cliente': pedido.partner_id.display_name or '',
-                # El lugar de entrega solo aporta si difiere del cliente. Hoy en `enteza26`
-                # coinciden en los 1.159 pedidos, así que la columna saldrá vacía hasta que
-                # se informen direcciones de entrega propias.
-                'lugar': (
+                # Manda el lugar del evento; sin él, la entrega si difiere del cliente.
+                'lugar': lugar.display_name if lugar else (
                     pedido.partner_shipping_id.display_name
                     if pedido.partner_shipping_id != pedido.partner_id
                     else ''

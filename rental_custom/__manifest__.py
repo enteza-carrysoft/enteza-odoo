@@ -1,6 +1,6 @@
 {
     'name': 'Crear Orden de Venta desde Albarán',
-    'version': '19.0.1.22.0',
+    'version': '19.0.1.23.0',
     'category': 'Sales/Sales',
     'summary': 'Permite crear órdenes de venta a partir de albaranes',
     'author': 'Francisco Jose Carrion',
@@ -13,6 +13,10 @@
     ],
     'data': [
         'security/ir.model.access.csv',
+        'data/enteza_tipo_evento_data.xml',
+        'views/enteza_lugar_views.xml',
+        'views/enteza_tipo_evento_views.xml',
+        'views/enteza_lugar_traspaso_views.xml',
         'views/res_company_views.xml',
         'views/sale_order_views.xml',
         'report/rental_order_report_templates.xml',

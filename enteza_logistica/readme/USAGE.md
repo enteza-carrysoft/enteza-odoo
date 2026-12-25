@@ -33,3 +33,8 @@ Congelación y ampliaciones (19.0.2.0.0)
   quita material de una ampliación. Se quita al imprimirlo de nuevo.
 * **Faltas con varios pedidos en el albarán**: validar la devolución sin dejar nada pendiente y
   después «Registrar faltas» en cada pedido. «Facturar las Faltas» no sirve en ese albarán.
+
+**Datos del evento (spec 014).** En una ampliación, lugar, tipo y horas se ven en solo lectura
+con los valores del pedido principal y no tienen avisos. Se editan en el principal, aunque esté
+congelado. La consolidación muestra «Lugar del evento» con su dirección y, si es distinta del
+cliente, también «Entrega».

@@ -12,6 +12,9 @@ class TestVentaIntercompania(AccountTestInvoicingCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # El usuario contable de `AccountTestInvoicingCommon` no es de ventas, y crear un
+        # pedido lee las plantillas de presupuesto.
+        cls.env.user.group_ids += cls.env.ref('sales_team.group_sale_manager')
         cls.owner = cls.env.company
         cls.receiver_data = cls.setup_other_company(name='Receptora de prueba')
         cls.receiver = cls.receiver_data['company']

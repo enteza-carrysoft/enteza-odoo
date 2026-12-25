@@ -1,0 +1,43 @@
+{
+  "entries": [
+    {
+      "kind": "evidence",
+      "text": "WRITE_CODE 013 terminado en enteza_portal_pedidos 19.0.4.0.0: estaticos en verde (validar_modulo, validar_vistas, odoo_validate 0/0, security_scan 0 ERROR). Nada ejecutado en ninguna instancia (ni instalacion ni pruebas). Pruebas nuevas: test_portada.py, test_cambios.py, test_portada_http.py. Pendiente en la copia: comprobar que no hay solicitudes closed en borrador anteriores, actualizar desde 19.0.3.0.0 e instalar limpio.",
+      "at": "2026-12-25T15:26:53.182Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "Copia de pruebas 2026-12-25: 103/104 (log 013_1527.log), falla test_lo_ajeno_no_existe por aserción mal escrita (mapped devuelve [False,False,False]). Seguridad REJECTED: S1 la conversación de la solicitud puede mostrar el total con «Mostrar importes» apagado; S3 /my/solicitud/nueva crea por GET.",
+      "at": "2026-12-25T15:30:36.156Z",
+      "iteration": 1
+    },
+    {
+      "kind": "blocker",
+      "text": "105/105 pruebas y seguridad APPROVED, pero N1 (cliente sin correo de propuesta/devolución con importes y correos apagados, rompe AC23 de spec 011) y N2 (comercial sin aviso de mensajes en solicitud devuelta).",
+      "at": "2026-12-25T15:37:01.895Z",
+      "iteration": 2
+    },
+    {
+      "kind": "blocker",
+      "text": "106/106 sin fallos, pero QA deja sin cubrir AC1-AC5, AC11-AC14 y AC17 (faltan aserciones), AC19 pendiente en pantalla y AC20 sin evidencia de instalación limpia.",
+      "at": "2026-12-25T15:42:23.550Z",
+      "iteration": 3
+    },
+    {
+      "kind": "diagnosis",
+      "text": "## Root cause\nNo es un fallo de diseño: se cerraba la verificación con «0 fallos» sin revisar cada fila del test-plan (AC1-5, 11-14 y 17 sin aserciones). Intentos previos: aserción mal escrita + S1/S3; efectos secundarios N1/N2 del arreglo de S1; cobertura incompleta.\nAC14 no es un defecto; falta la prueba. Defecto probable AC4/AC13: _enteza_portal_post_dialogo (controllers/portal.py) pinta el resumen antiguo al rechazar /mensaje, /aceptar o /cambios sobre una solicitud ya confirmada.\n\n## Fix plan\n1. Si es pedido, mostrar el detalle del pedido con el error.\n2. Completar las pruebas fila a fila.\n3. Suite completa, instalación en base limpia y actualización desde 19.0.3.0.0 con log (AC20).\n4. AC19 y comprobaciones en pantalla de AC1, 3, 11 y 17.\n5. Repasar seguridad si cambia el controlador. succeed solo con las 20 filas en pass. Sin cambio de alcance.",
+      "at": "2026-12-25T15:43:12.319Z"
+    },
+    {
+      "kind": "evidence",
+      "text": "FIX_LOOP 013: añadidas pruebas para AC1-AC5, AC11-AC14 y AC17 (nuevo tests/test_portada_paginas.py y una en test_cambios.py; PortalHttpMixin en common.py). Corregido controllers/portal.py: /mensaje, /aceptar o /cambios rechazados en un pedido confirmado pintan el detalle del pedido, no el resumen con «Escribir». AC14 no era bug. Estáticos en verde; pruebas nuevas SIN ejecutar.",
+      "at": "2026-12-25T15:44:31.813Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "Verificación incompleta (5 filas de pantalla) y decisión del usuario 2026-12-25: con «Mostrar importes» apagado, el correo nativo de un mensaje manual del comercial en una solicitud tampoco debe llevar importes.",
+      "at": "2026-12-25T15:59:58.807Z",
+      "iteration": 4
+    }
+  ]
+}

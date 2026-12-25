@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
-import { Component, useRef, onMounted, onWillUpdateProps, onWillUnmount, useState } from "@odoo/owl";
+import { Component, useRef, onMounted, onWillUpdateProps, onWillUnmount, useExternalListener, useState } from "@odoo/owl";
+import { formatQty, parseQty } from "../services/parse_qty";
 
 const DEBOUNCE_AVISO_MS = 300;
 
@@ -17,8 +18,8 @@ const DEBOUNCE_AVISO_MS = 300;
  *
  * El aviso de caja ya no se recalcula en cada `onInput`: se difiere 300 ms tras la última
  * tecla y siempre se confirma en `blur`, así que no aparece y desaparece bajo el input
- * letra a letra. Vive en un contenedor de altura reservada (SCSS) para que la fila no
- * cambie de alto mientras se teclea.
+ * letra a letra. Es solo un aviso (spec 006): se pinta en ámbar, a la izquierda del campo y
+ * fuera del flujo, para no mover la fila ni tapar el campo de la siguiente.
  */
 export class QtyCell extends Component {
     static template = "enteza_portal_pedidos.QtyCell";
@@ -26,12 +27,14 @@ export class QtyCell extends Component {
         productId: { type: Number },
         qty: { type: Number },
         box: { type: Number, optional: true },
+        label: { type: String, optional: true },
         disabled: { type: Boolean, optional: true },
         onChange: { type: Function },
     };
 
     setup() {
         this.inputRef = useRef("input");
+        this.formatQty = formatQty;
         this.state = useState({ aviso: null });
         this._editando = false;
         this._avisoTimer = null;
@@ -40,11 +43,20 @@ export class QtyCell extends Component {
             this._pintar(this.props.qty);
         });
         onWillUpdateProps((siguiente) => {
-            if (!this._editando && siguiente.qty !== this.props.qty) {
+            // Si es la cantidad que acaba de escribir el cliente no se repinta: borraría el
+            // aviso de caja que se le está enseñando.
+            if (!this._editando && siguiente.qty !== parseQty(this.inputRef.el?.value)) {
                 this._pintar(siguiente.qty);
             }
         });
         onWillUnmount(() => clearTimeout(this._avisoTimer));
+        // Un solo panel abierto: al pasar a otra cantidad queda la marca ámbar.
+        useExternalListener(document, "focusin", (ev) => {
+            if (this.state.aviso && ev.target !== this.inputRef.el
+                    && ev.target.classList.contains("enteza_qty_input")) {
+                this.state.aviso = null;
+            }
+        });
     }
 
     _pintar(qty) {
@@ -55,17 +67,16 @@ export class QtyCell extends Component {
     }
 
     _formatear(qty) {
-        return qty ? String(qty).replace(".", ",") : "";
-    }
-
-    _parsear(texto) {
-        const limpio = (texto || "").replace(",", ".").trim();
-        const valor = parseFloat(limpio);
-        return Number.isFinite(valor) && valor > 0 ? valor : 0;
+        return qty ? formatQty(qty) : "";
     }
 
     get box() {
         return this.props.box || 0;
+    }
+
+    /** La cantidad guardada no llena cajas: marca discreta, aunque el panel esté cerrado. */
+    get fueraDeCaja() {
+        return Boolean(this._calcularAviso(this.props.qty));
     }
 
     _calcularAviso(qty) {
@@ -88,6 +99,7 @@ export class QtyCell extends Component {
 
     onFocus() {
         this._editando = true;
+        this.state.aviso = this._calcularAviso(parseQty(this.inputRef.el.value));
     }
 
     onInput(ev) {
@@ -99,7 +111,7 @@ export class QtyCell extends Component {
         }
         clearTimeout(this._avisoTimer);
         this._avisoTimer = setTimeout(() => {
-            this.state.aviso = this._calcularAviso(this._parsear(this.inputRef.el.value));
+            this.state.aviso = this._calcularAviso(parseQty(this.inputRef.el.value));
         }, DEBOUNCE_AVISO_MS);
     }
 
@@ -130,7 +142,8 @@ export class QtyCell extends Component {
     }
 
     _confirmar() {
-        const qty = this._parsear(this.inputRef.el.value);
+        const qty = parseQty(this.inputRef.el.value);
+        this.inputRef.el.value = this._formatear(qty);
         this.state.aviso = this._calcularAviso(qty);
         if (qty !== this.props.qty) {
             this.props.onChange(this.props.productId, qty);

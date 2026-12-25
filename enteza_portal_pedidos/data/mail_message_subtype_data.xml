@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Marca peticiones de cambio y sus respuestas. Sin `default`, nadie queda suscrito y no
+         sale el correo nativo, que lleva enlace al pedido e importe total. -->
+    <record id="mt_cambio" model="mail.message.subtype">
+        <field name="name">Cambio de pedido</field>
+        <field name="res_model">sale.order</field>
+        <field name="internal" eval="False"/>
+        <field name="default" eval="False"/>
+        <field name="hidden" eval="True"/>
+    </record>
+    <!-- Conversación de la solicitud: es lo único que se enseña con los importes apagados. -->
+    <record id="mt_dialogo" model="mail.message.subtype">
+        <field name="name">Conversación del portal</field>
+        <field name="res_model">sale.order</field>
+        <field name="internal" eval="False"/>
+        <field name="default" eval="False"/>
+        <field name="hidden" eval="True"/>
+    </record>
+</odoo>

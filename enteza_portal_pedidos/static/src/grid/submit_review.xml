@@ -1,0 +1,47 @@
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_pedidos.SubmitReview">
+        <div class="enteza_review">
+            <h4>Repasa tu solicitud antes de enviarla</h4>
+            <ul class="list-unstyled">
+                <li>Evento: <strong t-esc="fechaCorta(props.order.event_date)"/></li>
+                <li>Entrega: <strong t-esc="fechaCorta(props.order.pickup_date)"/></li>
+                <li>Retirada: <strong t-esc="fechaCorta(props.order.return_date)"/></li>
+                <li t-if="props.total">Importe (sin IVA): <strong t-esc="props.total"/></li>
+            </ul>
+
+            <div t-if="props.avisos.length or conFalta.length" class="alert alert-warning">
+                <div t-foreach="props.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
+                <div t-if="conFalta.length">
+                    Puede que no tengamos todo de:
+                    <t t-esc="conFalta.map((a) => a.name).join(', ')"/>.
+                    Tu comercial lo revisará.
+                </div>
+            </div>
+
+            <h5><t t-esc="props.articulos.length"/> artículos</h5>
+            <table class="table table-sm">
+                <tbody>
+                    <tr t-foreach="props.articulos" t-as="articulo" t-key="articulo.id">
+                        <td t-esc="articulo.name"/>
+                        <td class="text-end" t-esc="formatQty(articulo.qty)"/>
+                    </tr>
+                </tbody>
+            </table>
+
+            <label class="form-label" for="enteza_nota_repaso">Comentario para tu comercial (opcional)</label>
+            <textarea class="form-control mb-3" id="enteza_nota_repaso" rows="3" maxlength="5000"
+                      t-att-value="props.nota" t-att-disabled="props.enviando"
+                      t-on-input="(ev) => props.onNota(ev.target.value)"/>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary" t-att-disabled="props.enviando"
+                        t-on-click="() => props.onConfirmar()">
+                    <t t-if="props.enviando">Enviando…</t>
+                    <t t-else="">Confirmar envío</t>
+                </button>
+                <button type="button" class="btn btn-outline-secondary" t-att-disabled="props.enviando"
+                        t-on-click="() => props.onVolver()">Seguir editando</button>
+            </div>
+        </div>
+    </t>
+</templates>

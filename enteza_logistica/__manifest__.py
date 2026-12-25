@@ -1,6 +1,6 @@
 {
     'name': 'Enteza - Logística de alquiler: lavado, hojas de almacén, congelación y ampliaciones',
-    'version': '19.0.2.0.0',
+    'version': '19.0.2.1.0',
     'category': 'Inventory/Inventory',
     'summary': 'Material devuelto en lavado con fecha de liberación y hojas de almacén',
     'author': 'Enteza',
@@ -28,6 +28,7 @@
         'views/res_company_views.xml',
         'views/res_users_views.xml',
         'views/sale_order_views.xml',
+        'views/sale_order_evento_views.xml',
         'views/stock_picking_views.xml',
         'report/hoja_zona_templates.xml',
         'report/consolidacion_evento_templates.xml',

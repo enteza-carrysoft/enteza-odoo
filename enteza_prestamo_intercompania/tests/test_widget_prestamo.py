@@ -62,6 +62,7 @@ class TestWidgetPrestamo(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': self.desde,
+            'event_date': self.desde.date(),
             'rental_return_date': self.hasta,
             'order_line': [Command.create({
                 'product_id': self.producto.id,
@@ -164,6 +165,7 @@ class TestWidgetPrestamo(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': self.desde,
+            'event_date': self.desde.date(),
             'rental_return_date': self.hasta,
             'order_line': [
                 Command.create({'product_id': self.producto.id, 'product_uom_qty': 95}),

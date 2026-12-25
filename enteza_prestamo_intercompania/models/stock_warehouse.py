@@ -38,20 +38,31 @@ class StockWarehouse(models.Model):
         transito = self.env['enteza.stock.loan']._ubicacion_transito()
         # `sudo()` y `with_company()`: quien dispara esto puede ser de la otra sociedad, y el
         # tipo de operación pertenece a la compañía del almacén.
-        tipo = self.env['stock.picking.type'].sudo().with_company(self.company_id).create({
-            'name': _('Préstamo · salida') if salida else _('Préstamo · entrada'),
-            'code': 'outgoing' if salida else 'incoming',
-            'sequence_code': 'PREOUT' if salida else 'PREIN',
-            'warehouse_id': self.id,
-            'company_id': self.company_id.id,
-            # 🔴 En la 19 las dos ubicaciones por defecto son OBLIGATORIAS en el tipo de
-            # operación (no lo eran en versiones anteriores). Sin ellas no se puede crear.
-            'default_location_src_id': (
-                self.lot_stock_id.id if salida else transito.id
-            ),
-            'default_location_dest_id': (
-                transito.id if salida else self.lot_stock_id.id
-            ),
-        })
+        Tipo = self.env['stock.picking.type'].sudo().with_company(self.company_id)
+        # 🔴 En la 19 las dos ubicaciones por defecto son OBLIGATORIAS en el tipo de
+        # operación (no lo eran en versiones anteriores). Sin ellas no se puede crear.
+        ubicaciones = {
+            'default_location_src_id': self.lot_stock_id.id if salida else transito.id,
+            'default_location_dest_id': transito.id if salida else self.lot_stock_id.id,
+        }
+        codigo = 'PREOUT' if salida else 'PREIN'
+        # Reinstalar el módulo borra el enlace del almacén, pero no el tipo ni sus albaranes.
+        # Crear otro con el mismo prefijo empezaría a numerar en 00001 y chocaría con ellos:
+        # así estaba `enteza` el 2026-12-25 (19.0.10.2.0).
+        tipo = Tipo.with_context(active_test=False).search([
+            ('warehouse_id', '=', self.id),
+            ('sequence_code', '=', codigo),
+        ], order='active desc, id desc', limit=1)
+        if tipo:
+            tipo.write({**ubicaciones, 'active': True})
+        else:
+            tipo = Tipo.create({
+                'name': _('Préstamo · salida') if salida else _('Préstamo · entrada'),
+                'code': 'outgoing' if salida else 'incoming',
+                'sequence_code': codigo,
+                'warehouse_id': self.id,
+                'company_id': self.company_id.id,
+                **ubicaciones,
+            })
         self.sudo()[campo] = tipo
         return tipo

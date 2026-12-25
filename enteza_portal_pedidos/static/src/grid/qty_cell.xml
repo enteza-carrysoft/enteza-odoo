@@ -2,34 +2,27 @@
     <t t-name="enteza_portal_pedidos.QtyCell">
         <div class="enteza_qty_cell">
             <input type="text" inputmode="decimal" t-ref="input"
+                   class="enteza_qty_input form-control form-control-sm"
+                   t-att-class="{ 'enteza_qty_fuera_caja': state.aviso or fueraDeCaja }"
                    t-att-disabled="props.disabled"
-                   t-att-class="{ 'enteza_qty_input': true, 'form-control': true, 'form-control-sm': true, 'is-invalid': state.aviso }"
+                   t-att-aria-label="'Cantidad de ' + (props.label || 'artículo')"
                    t-on-input="onInput"
                    t-on-focus="onFocus"
                    t-on-blur="onBlur"
                    t-on-keydown="onKeydown"/>
-            <!-- Altura reservada (SCSS): con el aviso plegado por defecto, la fila no
-                 cambia de alto cuando aparece -era la causa del "salta la pantalla" al
-                 teclear (PRP v2 §5.1, §F2). -->
-            <div class="enteza_qty_aviso_slot">
-                <t t-if="state.aviso">
-                    <div class="enteza_qty_aviso small text-danger">
-                        La caja son <t t-esc="box"/> uds.
-                        <br/>
-                        <button type="button" class="btn btn-link btn-sm p-0 me-2"
-                                t-on-click="() => this.aplicarRedondeo(state.aviso.abajo)">
-                            ↓ <t t-esc="state.aviso.abajo"/>
-                            (<t t-esc="state.aviso.cajasAbajo"/>
-                            <t t-if="state.aviso.cajasAbajo == 1">caja</t>
-                            <t t-else="">cajas</t>)
-                        </button>
-                        <button type="button" class="btn btn-link btn-sm p-0"
-                                t-on-click="() => this.aplicarRedondeo(state.aviso.arriba)">
-                            ↑ <t t-esc="state.aviso.arriba"/>
-                            (<t t-esc="state.aviso.cajasArriba"/> cajas)
-                        </button>
-                    </div>
-                </t>
+            <div t-if="state.aviso" class="enteza_qty_aviso small" role="status">
+                Va en cajas de <t t-esc="formatQty(box)"/>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-link btn-sm p-0"
+                            t-on-click="() => this.aplicarRedondeo(state.aviso.abajo)">
+                        <t t-if="state.aviso.abajo">Pedir <t t-esc="formatQty(state.aviso.abajo)"/></t>
+                        <t t-else="">Quitar</t>
+                    </button>
+                    <button type="button" class="btn btn-link btn-sm p-0"
+                            t-on-click="() => this.aplicarRedondeo(state.aviso.arriba)">
+                        Pedir <t t-esc="formatQty(state.aviso.arriba)"/>
+                    </button>
+                </div>
             </div>
         </div>
     </t>

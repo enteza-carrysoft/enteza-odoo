@@ -7,12 +7,28 @@ propio negocio configure (marca, modelo, color...), semáforo de disponibilidad 
 control de cajas cerradas.
 
 Diseño completo, con el porqué de cada decisión:
+- `specs/011-portal-pedidos-v3/` — revisión de diciembre de 2026 (versión `19.0.3.0.0`). **Vigente**:
+  donde discrepe con los anteriores, manda este.
 - `PRP-PORTAL-PEDIDOS-CLIENTE.md` — diseño original (2026-08-08).
 - `PRP-PORTAL-PEDIDOS-V2-REPARACION.md` — reparación de rendimiento/robustez y diálogo
-  cliente-comercial (2026-08-08, versión `19.0.2.0.0`). **Vigente**: donde discrepe con el
-  original, manda este.
+  cliente-comercial (2026-08-08, versión `19.0.2.0.0`).
 
 Este README es solo el resumen operativo.
+
+## Pantalla principal y cambios (`19.0.4.0.0`)
+
+- **Cliente**: pestañas «Solicitudes» y «Pedidos» (pedidos de alquiler confirmados de toda su
+  empresa, nacidos o no en el portal), con filtros por fecha del evento, periodo, estado, cambio
+  solicitado, pendiente de mí y texto. El detalle del pedido es de solo lectura.
+- **Pedir un cambio**: mensaje de hasta 5.000 caracteres sobre una solicitud enviada o en revisión o
+  un pedido con evento hoy o posterior. El pedido no cambia solo. Desde el martes anterior al evento
+  se avisa de posible recargo.
+- **Comercial**: actividad propia, Alquiler → «Cambios solicitados» y botón «Cambio atendido», con
+  respuesta obligatoria que se envía a quien pidió el cambio.
+- **Configuración**: comercial por defecto en cada compañía. Sin comercial posible, las peticiones y
+  los mensajes se rechazan.
+
+Diseño: `specs/013-portal-pantalla-principal/`.
 
 ## Qué NO es
 
@@ -20,9 +36,8 @@ Este README es solo el resumen operativo.
 - No hay pago online: el cobro llega por transferencia, fuera de este flujo.
 - No es un modelo paralelo: la solicitud **es** un `sale.order` de alquiler en borrador.
 - No reimplementa disponibilidad de alquiler: delega en `sale_stock_renting`.
-- No es el módulo de cambios sobre pedidos ya confirmados (eso es otro problema, el que
-  intentaba resolver `rental_portal_change_request` -que no se instala ni se usa de base
-  aquí, ver PRP §3).
+- No modifica pedidos confirmados: solo recoge la petición de cambio (no usa
+  `rental_portal_change_request`, ver PRP §3).
 
 ## Dependencias
 
@@ -38,8 +53,8 @@ Cuatro decisiones que cambian el comportamiento respecto al diseño original:
 | # | Decisión |
 |---|---|
 | D1 | Sin comercial propio en la ficha del cliente, se asigna el de `res.company.enteza_portal_user_id` (Ajustes → Ventas → Alquiler). |
-| D2 | El cliente indica solo la **fecha del evento**. Entrega/retirada se derivan (±1 día, 08:00/20:00 hora local) — ajustables a mano con «ajustar» en la interfaz. |
-| D3 | El **almacén no se elige desde el portal**: es siempre `res.partner.enteza_portal_warehouse_id`. Sin él, la pantalla no se monta. |
+| D2 | El cliente indica solo la **fecha del evento**. Entrega/retirada se derivan (±1 día, 08:00/20:00 hora local) — se pueden cambiar, y el cambio se conserva mientras no cambie el evento. |
+| D3 | El **almacén no se elige desde el portal**: es el de la ficha del contacto o el de su empresa. Sin él, la pantalla no se monta. |
 | D4 | La disponibilidad, tanto en el portal como en `rental_custom`, la calcula siempre el motor nativo de `sale_stock_renting`. |
 
 ## Antes de que esto sirva de algo: prerequisitos de datos (PRP §12)
@@ -48,8 +63,8 @@ Instalar el módulo **no basta**. Sin estos pasos, la pantalla del cliente sale 
 con el semáforo mintiendo, o ni siquiera se monta:
 
 1. **Dar acceso al portal** a los clientes que vayan a usarlo (asistente nativo del
-   contacto), marcarles `enteza_portal_pedidos_ok`, y asignarles su
-   **`enteza_portal_warehouse_id`** (pestaña «Portal de pedidos» de su ficha) — 🔴 desde
+   contacto), marcarles `enteza_portal_pedidos_ok`, y asignarles el
+   **almacén** (pestaña «Portal de pedidos», en el contacto o en su empresa) — 🔴 desde
    D3, sin este campo el cliente no puede montar ninguna solicitud.
 2. **Cargar las dimensiones de búsqueda**: Inventario → Configuración → Dimensiones de
    búsqueda → crear Marca/Modelo/Color/... con sus valores, marcados
@@ -81,13 +96,13 @@ siempre devuelven `{ok: true, ...}` o `{error, error_code}` con HTTP 200 — el 
 | Ruta | Params | Devuelve |
 |---|---|---|
 | `/enteza_portal/solicitud/catalogo` | `order_id` | catálogo completo |
-| `/enteza_portal/solicitud/guardar` | `order_id`, `header?`, `lines?`, `customer_note?` | estado autoritativo: `{order, lines, totals, warnings, box_warnings}` |
+| `/enteza_portal/solicitud/guardar` | `order_id`, `header?`, `lines?`, `customer_note?` | estado autoritativo: `{order, lines, extra_lines, totals, date_warnings, warnings, box_warnings}` |
 | `/enteza_portal/solicitud/disponibilidad` | `order_id`, `items: [{product_id, qty}]` (máx. 50) | `{colors: {product_id: color}}` |
 | `/enteza_portal/solicitud/enviar` | `order_id`, `header?`, `lines?`, `customer_note?` | guarda + envía en la misma transacción: `{ok, ref, redirect}` |
 | `/enteza_portal/solicitud/cancelar` | `order_id` | `{ok}` |
 
 🔴 **`lines` es el estado COMPLETO del cesto, no un delta.** Toda línea existente cuyo
-`product_id` no aparezca en `lines` se borra. Repetir la misma llamada dos veces dos deja el
+artículo sirva el portal y no aparezca en `lines` se borra (las que añade el comercial, no). Repetir la misma llamada dos veces deja el
 mismo resultado (idempotente) — es lo que hace segura la reconexión tras un fallo de red o
 un doble clic, y sustituye al bloqueo optimista por `write_date` del diseño original (que la
 propia maquinaria de alquiler invalidaba sola: crear una línea puede escribir en la cabecera
@@ -95,31 +110,15 @@ vía `rental_custom._get_pricelist_price` → `order_id._rental_set_dates()`).
 
 Rutas HTTP del diálogo cliente-comercial (formularios POST clásicos, no JSON):
 `/my/solicitud/<id>/mensaje`, `/my/solicitud/<id>/aceptar`, `/my/solicitud/<id>/cambios`.
+Peticiones de cambio (POST): `/my/pedido/<id>/cambio` y `/my/solicitud/<id>/cambio`. El detalle del
+pedido es `/my/pedido/<id>`.
 
-## Estado de verificación
+## Pruebas
 
-- **Modelos, controladores y lógica de negocio (Python)**: validados por sintaxis
-  (`py_compile` + `validar_modulo.py`), no ejecutados -este hosting no da acceso a
-  `odoo-bin --test-enable`-. Los tests de `tests/` documentan el comportamiento esperado.
-- **Vistas XML**: pasadas por `validar_vistas.py` sin fallos de esquema (2026-08-08). Los
-  `xpath` que reutilizan anclajes ya verificados en producción en este mismo repositorio
-  (`enteza_prestamo_intercompania`) están señalados en los comentarios de cada vista; el
-  resto usa anclajes extremadamente estables (`//sheet`, `//header`, `//notebook`,
-  `//field[@name='order_line']`, `//field[@name='state'][@widget='statusbar']`) pero **no
-  se ha podido confirmar contra `enteza26` por RPC en esta sesión**.
-- **Frontend OWL**: sintaxis JS comprobada con `node --check` en los ocho ficheros (no
-  ejecuta OWL, solo detecta errores de sintaxis puros). Sigue el patrón documentado en
-  `.claude/skills/odoo19-dev/references/owl-acciones-cliente.md`. Un error de JS deja la
-  pantalla en blanco sin nada en el log del servidor: la primera prueba real tras desplegar
-  necesita la consola del navegador (F12) a mano.
-- **Disponibilidad de `rental_custom`** (PRP v2 D4): delega en `_get_unavailable_qty` /
-  `_get_virtual_unavailable_qty_in_rent` de `sale_stock_renting`, métodos privados de
-  Enterprise que no se pueden llamar por RPC. Verificados solo por lectura del código de
-  Enterprise 18 (repositorio del cliente) — **no confirmados contra el comportamiento real
-  de la 19**, al igual que el resto de este módulo que se apoya en ese motor.
-- **Hora de negocio de las fechas derivadas** (D2, 08:00/20:00 locales): la conversión usa
-  `pytz` sobre `self.env.user.tz or 'Europe/Madrid'`. No se ha podido probar con un usuario
-  de zona horaria distinta contra la instancia real.
+- **Odoo** (`tests/`): se ejecutan en la copia de pruebas, nunca en producción. El resultado de cada
+  versión está en `specs/011-portal-pedidos-v3/test-plan.md`.
+- **Navegador**, sin Odoo:
+  `node --test enteza_portal_pedidos/static/tests/portal_servicios.test.mjs`
 
 ## Desplegar
 

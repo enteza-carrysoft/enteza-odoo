@@ -10,10 +10,18 @@
                 <p>
                     <strong>Destino:</strong>
                     <span t-out="', '.join(seccion['destinos']) or 'Sin albarán de preparación'"/>
-                    <br/>
-                    <strong>Entrega:</strong>
-                    <span t-out="seccion['entrega_nombre']"/>
-                    <span t-out="seccion['entrega_direccion']"/>
+                    <t t-if="seccion['lugar_nombre']">
+                        <br/>
+                        <strong>Lugar del evento:</strong>
+                        <span t-out="seccion['lugar_nombre']"/>
+                        <span t-out="seccion['lugar_direccion']"/>
+                    </t>
+                    <t t-if="seccion['muestra_entrega']">
+                        <br/>
+                        <strong>Entrega:</strong>
+                        <span t-out="seccion['entrega_nombre']"/>
+                        <span t-out="seccion['entrega_direccion']"/>
+                    </t>
                 </p>
                 <t t-foreach="seccion['naves']" t-as="bloque">
                     <h3>

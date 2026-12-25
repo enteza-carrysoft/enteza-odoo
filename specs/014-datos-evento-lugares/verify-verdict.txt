@@ -1,0 +1,2 @@
+FAILED 2026-12-25T19:36:09.349Z
+QA: 14 AC pass. AC6 (lectura sin campos como portal falla por stock_reference_ids nativo), AC17 (sin pedido congelado en la simulación), AC18 (sin aplicar con ampliación), AC20 (sin evidencia de validadores). AC11 y AC12 además requieren pantalla.

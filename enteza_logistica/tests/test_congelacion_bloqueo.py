@@ -16,6 +16,13 @@ class TestCongelacionBloqueo(CongelacionCommon):
         self.pedido = self._alquiler()
         self.linea = self.pedido.order_line
 
+    def _sin_albaranes(self):
+        """Repite el alquiler con «Traslado de alquiler» apagado, como está en `enteza`. Con
+        albaranes, Odoo abre el albarán en vez del asistente y bloquea el artículo."""
+        self._activar_albaranes(False)
+        self.pedido = self._alquiler()
+        self.linea = self.pedido.order_line
+
     def _usuarios_bloqueados(self):
         return [self.user_comercial, self.user_admin_test, self.user_resp_ventas]
 
@@ -91,6 +98,7 @@ class TestCongelacionBloqueo(CongelacionCommon):
 
     def test_recogida_nativa(self):
         """AC3 y D2: recoger más de lo pedido con el asistente nativo sube la cantidad."""
+        self._sin_albaranes()
         # El asistente nativo lee lotes: exige «Inventario: Usuario».
         self.user_comercial.sudo().write({
             'group_ids': [Command.link(self.env.ref('stock.group_stock_user').id)]})
@@ -109,6 +117,7 @@ class TestCongelacionBloqueo(CongelacionCommon):
 
     def test_registrar_faltas(self):
         """AC3: «Registrar faltas» de rental_custom no es cambio de material."""
+        self._sin_albaranes()
         with freeze_time(DENTRO):
             self.assertTrue(self.pedido.missing_from_order_allowed)
             self.linea.with_user(self.user_comercial).write({'qty_lost': 1})
@@ -126,6 +135,7 @@ class TestCongelacionBloqueo(CongelacionCommon):
 
     def test_desactivada(self):
         """AC5: con el ajuste apagado nada se congela."""
+        self._sin_albaranes()
         self.company.enteza_congelacion_activa = False
         with freeze_time(DENTRO):
             self.assertEqual(self._estado(self.pedido), 'no_aplica')

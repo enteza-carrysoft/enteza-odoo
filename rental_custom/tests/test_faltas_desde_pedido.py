@@ -168,7 +168,9 @@ class TestFaltasDesdePedido(TransactionCase):
     def test_confirmar_faltas_valida_la_salida(self):
         """Lo confirma un comercial sin permisos de almacén: la baja se hace igual."""
         pedido = self._alquiler(10)
-        accion = self._asistente(pedido, 3).action_confirm()
+        # Un comercial solo escribe en sus pedidos: el alquiler y sus faltas son suyos.
+        pedido.user_id = self.comercial
+        accion = self._asistente(pedido, 3, self.comercial).action_confirm()
         faltas = self.env['sale.order'].browse(accion['res_id'])
 
         faltas.with_user(self.comercial).action_confirm()

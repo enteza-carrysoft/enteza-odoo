@@ -27,10 +27,15 @@
                          help="Actívalo cuando el almacén esté cargado de verdad: con el inventario a medio cargar, el semáforo diría «sin disponibilidad» en casi todo y el cliente lo leería como que no hay material.">
                     <field name="enteza_portal_semaforo"/>
                 </setting>
+                <setting string="Mostrar importes en el portal"
+                         help="Apagado, el cliente no ve ningún importe mientras monta su solicitud. El presupuesto que le envía el comercial sí los lleva.">
+                    <field name="enteza_portal_mostrar_importes"/>
+                </setting>
                 <setting string="Antelación mínima del portal (días)">
                     <field name="enteza_portal_dias_minimos"/>
                 </setting>
-                <setting string="Avisar también por correo">
+                <setting string="Avisos del portal por correo"
+                         help="Correos con botón directo a la solicitud: al comercial cuando llega una, y al cliente cuando tiene una propuesta o se le devuelve.">
                     <field name="enteza_portal_aviso_email"/>
                 </setting>
                 <setting string="Comercial por defecto del portal"

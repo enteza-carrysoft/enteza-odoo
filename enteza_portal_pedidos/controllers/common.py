@@ -16,6 +16,8 @@ cada ruta, así ya no hace falta acordarse de poner un `try` en cada una.
 import functools
 import logging
 
+from psycopg2 import OperationalError
+
 from odoo import _
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 from odoo.http import request
@@ -40,6 +42,9 @@ def enteza_get_solicitud(order_id):
     modelo que la necesita llama a `_enteza_portal_check_composing()` por su cuenta, y el
     error que lanza lo atrapa `enteza_json_endpoint` igual que cualquier otro.
 
+    Solo solicitudes: un pedido normal del cliente (`none`) no se abre por aquí, ni siquiera
+    para leerlo o escribir mensajes (spec 011, AC3).
+
     :raises AccessError: el usuario no tiene activado el portal de pedidos
     :raises MissingError: el pedido no existe o no es suyo (se trata igual a propósito: no
         hay que distinguirle a un cliente "no existe" de "no es tuyo")
@@ -49,8 +54,30 @@ def enteza_get_solicitud(order_id):
         raise AccessError(_("No tienes acceso al portal de pedidos."))
 
     order = request.env['sale.order'].sudo().browse(order_id).exists()
-    if not order or order.partner_id.commercial_partner_id != partner.commercial_partner_id:
+    if (not order or order.enteza_portal_state == 'none'
+            or order.partner_id.commercial_partner_id != partner.commercial_partner_id):
         raise MissingError(_("Esta solicitud no existe o no tienes acceso a ella."))
+
+    return order
+
+
+def enteza_get_pedido(order_id):
+    """Devuelve el pedido YA `sudo()`-ado si es de la empresa del usuario. La condición es la de
+    la pestaña «Pedidos», así que no puede divergir de la lista ni del contador.
+
+    :raises AccessError: el usuario no tiene activado el portal de pedidos
+    :raises MissingError: no existe, no es un pedido o no es de su empresa
+    """
+    partner = enteza_partner_portal_ok()
+    if not partner:
+        raise AccessError(_("No tienes acceso al portal de pedidos."))
+
+    # sudo: el portal no lee artículos ni compañías; el dominio incluye siempre su empresa.
+    SaleOrder = request.env['sale.order'].sudo()
+    order = SaleOrder.search(
+        SaleOrder._enteza_portal_dominio('pedidos', partner) + [('id', '=', order_id)], limit=1)
+    if not order:
+        raise MissingError(_("Este pedido no existe o no tienes acceso a él."))
 
     return order
 
@@ -76,7 +103,13 @@ def enteza_json_endpoint(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         try:
-            return func(*args, **kwargs)
+            # Al atrapar el error, Odoo no deshace la transacción: sin el savepoint, un envío
+            # que falla a medias quedaría guardado como enviado.
+            with request.env.cr.savepoint():
+                return func(*args, **kwargs)
+        except OperationalError:
+            # Choque entre transacciones: Odoo reintenta la petición él solo.
+            raise
         except _ENTEZA_ERROR_CODES_TUPLE as error:
             codigo = next(
                 (codigo for clase, codigo in _ENTEZA_ERROR_CODES if isinstance(error, clase)),

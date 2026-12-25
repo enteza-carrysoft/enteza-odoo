@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "kind": "decision",
+      "text": "2026-12-24, usuario: «sí, apruebo el plan con las dos propuestas y la copia». D1: importes ocultos por defecto, con ajuste de compañía. D2: la firma del cliente confirma, solo sobre una propuesta enviada por el comercial. D3: pruebas en la instancia nueva que el usuario ha preparado en la máquina enteza19.enteza.es («con la misma base de datos»); producción sin tocar.",
+      "at": "2026-12-24T16:53:15.216Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "2026-12-24: código 19.0.3.0.0 escrito. Controles estáticos sin errores, 6/6 pruebas node de servicios y 15/15 comprobaciones de la pantalla OWL con servidor simulado (jsdom, sin maquetación real). Las pruebas de Odoo NO se han ejecutado: enteza19.enteza.es no responde en 22, 443 ni 6722. Antes de instalar allí hay que identificar la instancia y comprobar que su base es una copia.",
+      "at": "2026-12-24T17:12:00.137Z"
+    },
+    {
+      "kind": "evidence",
+      "text": "2026-12-24, máquina de pruebas OVH (enteza_pruebas), actualización 19.0.2.2.0 → 19.0.3.0.0 con --test-enable: 0 failed, 0 errors de 76 tests (log pruebas_logs/enteza_portal_pedidos-20261224-180601.log). Corregido antes: t-attf-class que daba 500 en la propuesta; plantillas noupdate (migrations/19.0.3.0.0/pre-migrate.py); use_default_to mandaba el correo del comercial al cliente; correos 'asignado' sobrantes. Sin revisar en pantalla ni en móvil.",
+      "at": "2026-12-24T18:08:57.349Z"
+    }
+  ]
+}

@@ -74,6 +74,7 @@ class TestDisponibilidad(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': desde or self.desde,
+            'event_date': (desde or self.desde).date(),
             'rental_return_date': hasta or self.hasta,
             'order_line': [Command.create({
                 'product_id': self.producto.id,
@@ -81,7 +82,8 @@ class TestDisponibilidad(TransactionCase):
             })],
         })
         if confirmar:
-            pedido.action_confirm()
+            # Aceptado: con déficit, `action_confirm` abriría el diálogo en vez de confirmar.
+            pedido.with_context(enteza_prestamo_aceptado=True).action_confirm()
         return pedido
 
     def _crear_prestamo(self, cantidad, estado='reserved', desde=None, hasta=None,

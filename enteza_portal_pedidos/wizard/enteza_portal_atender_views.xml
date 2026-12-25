@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="enteza_portal_atender_view_form" model="ir.ui.view">
+        <field name="name">enteza.portal.atender.form</field>
+        <field name="model">enteza.portal.atender</field>
+        <field name="arch" type="xml">
+            <form string="Cambio atendido">
+                <p>
+                    Aplica antes a mano lo que corresponda. Lo que escribas aquí lo verá el
+                    cliente en el portal y le llegará por correo.
+                </p>
+                <field name="sin_correo" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not sin_correo">
+                    El contacto que pidió el cambio no tiene correo: la respuesta quedará solo en
+                    el portal.
+                </div>
+                <group>
+                    <field name="order_id" invisible="1" force_save="1"/>
+                    <field name="cambio_el" invisible="1" force_save="1"/>
+                    <field name="respuesta"
+                           placeholder="Por ejemplo: añadidas las 10 sillas que pedías."/>
+                </group>
+                <footer>
+                    <button name="action_atender" type="object" class="btn-primary"
+                            string="Cambio atendido" data-hotkey="q"/>
+                    <button special="cancel" class="btn-secondary" string="Cancelar"
+                            data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

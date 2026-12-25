@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "kind": "decision",
+      "text": "Scope set to rental_custom, enteza_calendario_eventos, enteza_panel_eventos, enteza_factura_agrupada, enteza_logistica",
+      "at": "2026-12-25T15:00:02.652Z"
+    },
+    {
+      "kind": "decision",
+      "text": "Implementación 014 (sin ejecutar). Desviaciones: (1) estado y firma del traspaso se escriben con sudo, para que RPC no pueda cambiarlos; (2) la ventana del calendario usa enteza_lugar_evento (lugar efectivo, cubre ampliaciones) en vez de enteza_lugar_id; (3) los cinco campos llevan copy=False y copy_data copia lugar, tipo y hora del evento; (4) AC20 no tiene prueba unitaria. El validador de vistas falla en el calendario también sobre HEAD.",
+      "at": "2026-12-25T16:16:56.429Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "Copia de pruebas: 16/406 fallan; 12 ya fallaban con el código anterior (380 pruebas, BD previa). Propios de la 014: test_ac6 (lee todo el pedido como portal y choca con stock.reference, previo), test_ac11 y test_ac13 (usuario de prueba sin permiso de stock.lot), test_ac12 (vista previa report_rental_order_document_envases usa el texto inglés «Pickedup» y no renderiza en es_ES). Seguridad APPROVED con 2 LOW.",
+      "at": "2026-12-25T16:34:34.891Z",
+      "iteration": 1
+    },
+    {
+      "kind": "decision",
+      "text": "Scope set to rental_custom, enteza_calendario_eventos, enteza_panel_eventos, enteza_factura_agrupada, enteza_logistica, enteza_prestamo_intercompania, enteza_venta_intercompania",
+      "at": "2026-12-25T18:51:39.047Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "QA: 14 AC pass. AC6 (lectura sin campos como portal falla por stock_reference_ids nativo), AC17 (sin pedido congelado en la simulación), AC18 (sin aplicar con ampliación), AC20 (sin evidencia de validadores). AC11 y AC12 además requieren pantalla.",
+      "at": "2026-12-25T19:36:09.353Z",
+      "iteration": 2
+    },
+    {
+      "kind": "decision",
+      "text": "014 AC6: el 2026-12-25 el desarrollador respondió «sí, quítalo y da AC6 por cumplido» a quitar del plan de pruebas la exigencia de que el portal lea su pedido sin indicar campos. En Odoo estándar esa lectura ya falla por campos nativos; spec.md AC6 no la exige y la ausencia de fuga está probada. La fila se marca en Status porque el texto del plan queda bloqueado tras la aprobación.",
+      "at": "2026-12-25T19:50:19.034Z"
+    }
+  ]
+}

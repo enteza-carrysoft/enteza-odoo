@@ -5,12 +5,20 @@ configure (marca, modelo, color...), un semáforo de disponibilidad orientativo 
 envases cerrados.
 
 La solicitud **es** un pedido de alquiler (`sale.order`) en borrador. Al enviarla, el comercial
-asignado recibe un aviso (chatter y actividad) y decide si confirma o contrapropone. El cliente
-sigue la traza (solicitud, presupuesto, pedido, factura, cobro) con las páginas nativas del
-portal de Odoo 19.
+asignado recibe un aviso (conversación, actividad y correo) y la confirma, propone cambios o la
+devuelve. El cliente solo puede firmar cuando hay una propuesta del comercial, y firmar confirma el
+pedido.
 
 No es comercio electrónico: no instala `website` ni `website_sale`, solo `portal`, y no hay
 pago online. La disponibilidad la calcula el motor nativo de `sale_stock_renting`.
+
+## Pantalla principal y cambios (desde la `19.0.4.0.0`)
+
+El cliente tiene dos pestañas: **Solicitudes** (lo nacido en el portal y sin confirmar) y
+**Pedidos** (los pedidos de alquiler confirmados de toda su empresa, también los que hizo el
+comercial sin portal). Sobre una solicitud enviada o en revisión, y sobre un pedido con evento hoy
+o posterior, puede **pedir un cambio** con un mensaje. El pedido no cambia solo: el comercial lo
+aplica a mano y contesta. No se muestran estados de entrega ni de devolución.
 
 ## Envases (desde la `19.0.2.1.0`; solo avisan desde la `19.0.2.2.0`)
 

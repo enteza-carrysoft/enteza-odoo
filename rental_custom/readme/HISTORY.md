@@ -1,3 +1,9 @@
+## 19.0.1.23.0 (2026-12-25)
+
+- Spec 014: catálogo de lugares de evento, tipos de evento, datos del evento en el pedido de
+  alquiler con avisos, traspaso de las direcciones de entrega a lugares y lugar en el parte de
+  recogida.
+
 ## 19.0.1.22.0 (2026-12-20)
 
 - Pedidos de alquiler: nueva columna «Fecha Evento» en la lista (opcional, visible por

@@ -170,3 +170,10 @@ imprimir una factura y mirarla** antes de darlo por bueno.
 `git pull` de Xtendoo → Aplicaciones → Actualizar lista de aplicaciones → instalar
 **Enteza - Factura agrupada por familias**. Después, abrir una factura de alquiler e imprimir con
 la nueva opción del desplegable.
+
+## Lugar del evento (19.0.2.1.0)
+
+Si **todos** los pedidos de alquiler de la factura tienen el mismo lugar del evento, se imprime
+«Lugar del evento» con nombre y localidad en vez de «Lugar de entrega». No imprime dirección ni
+datos de contacto. Al reimprimir una factura antigua puede salir el lugar. Depende ahora de
+`rental_custom`.

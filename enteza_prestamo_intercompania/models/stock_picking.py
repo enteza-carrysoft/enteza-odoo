@@ -73,6 +73,15 @@ class StockMove(models.Model):
              'acumula material nuevo en un traslado ya aprobado.',
     )
 
+    def _prepare_merge_moves_distinct_fields(self):
+        """Dos líneas de préstamo del mismo artículo no se juntan en un movimiento.
+
+        Al confirmar, Odoo une los movimientos iguales del albarán. Con dos eventos del mismo
+        viaje y el mismo artículo quedaba uno solo, enlazado a una de las líneas: lo enviado
+        se anotaba en la línea equivocada y otra aprobación volvía a crear el que faltaba.
+        """
+        return super()._prepare_merge_moves_distinct_fields() + ['enteza_loan_line_id']
+
     def _prepare_move_split_vals(self, qty):
         """La parte que pasa al backorder en una entrega parcial conserva su línea de préstamo.
 

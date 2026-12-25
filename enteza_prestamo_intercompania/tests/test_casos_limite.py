@@ -14,6 +14,11 @@ class TestCasosLimite(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Aprobar y devolver exigen ser responsable, también al usuario de sistema.
+        cls.env.user.group_ids += cls.env.ref(
+            'enteza_prestamo_intercompania.group_prestamo_responsable')
+        # La base puede traer préstamos reales: no son de estas pruebas.
+        cls.previos = cls.env['enteza.stock.loan'].search([])
 
         cls.propia = cls.env.company
         cls.otra = cls.env['res.company'].create({'name': 'Prestamista Test'})
@@ -32,6 +37,9 @@ class TestCasosLimite(TransactionCase):
         cls.desde = Datetime.now() + timedelta(days=10)
         cls.hasta = Datetime.now() + timedelta(days=12)
 
+    def _prestamos(self):
+        return self.env['enteza.stock.loan'].search([('id', 'not in', self.previos.ids)])
+
     def _dar_stock(self, cantidad, almacen):
         quant = self.env['stock.quant'].with_company(almacen.company_id).create({
             'product_id': self.producto.id,
@@ -44,6 +52,7 @@ class TestCasosLimite(TransactionCase):
         pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
             'partner_id': self.cliente.id,
             'rental_start_date': self.desde,
+            'event_date': self.desde.date(),
             'rental_return_date': self.hasta,
             'order_line': [Command.create({
                 'product_id': self.producto.id, 'product_uom_qty': cantidad,
@@ -56,7 +65,7 @@ class TestCasosLimite(TransactionCase):
     def _validar(self, albaran):
         for movimiento in albaran.move_ids:
             movimiento.quantity = movimiento.product_uom_qty
-        albaran.picked = True
+        albaran.move_ids.picked = True
         albaran._action_done()
 
     # ------------------------------------------------------------------
@@ -67,7 +76,7 @@ class TestCasosLimite(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         pedido = self._confirmar_con_prestamo()
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         nuevo_inicio = self.desde + timedelta(days=5)
 
         pedido.order_line.write({
@@ -86,7 +95,7 @@ class TestCasosLimite(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         pedido = self._confirmar_con_prestamo()
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         fecha_original = prestamo.date_transfer
 
@@ -103,7 +112,7 @@ class TestCasosLimite(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         self._confirmar_con_prestamo()
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
         prestamo.action_aprobar()
         self._validar(prestamo.picking_out_id)
         self._validar(prestamo.picking_in_id)
@@ -119,7 +128,7 @@ class TestCasosLimite(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         self._confirmar_con_prestamo()
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
 
         with self.assertRaises(UserError):
             prestamo.action_cerrar_con_diferencia()
@@ -137,7 +146,7 @@ class TestCasosLimite(TransactionCase):
         self._dar_stock(80, self.almacen)
         self._dar_stock(100, self.almacen_otra)
         pedido = self._confirmar_con_prestamo()
-        prestamo = self.env['enteza.stock.loan'].search([])
+        prestamo = self._prestamos()
 
         # Se escribe el estado directamente para saltarse `_action_cancel` y su liberación:
         # simula justo el fallo que esta red tiene que recoger.

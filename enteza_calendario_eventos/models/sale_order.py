@@ -7,13 +7,16 @@ class SaleOrder(models.Model):
     event_calendar_label = fields.Char(
         string='Etiqueta del calendario de eventos',
         compute='_compute_event_calendar_label',
+        # Etiqueta interna: lleva el lugar del evento y no debe llegar al portal.
+        groups='base.group_user',
         help='Texto que se muestra en cada evento del calendario de eventos de alquiler. '
              'No se guarda en base de datos: se calcula al vuelo.',
     )
 
-    @api.depends('name', 'partner_id.display_name', 'partner_shipping_id.display_name')
+    @api.depends('name', 'partner_id.display_name', 'partner_shipping_id.display_name',
+                 'enteza_lugar_evento')
     def _compute_event_calendar_label(self):
-        """Cliente y, si es distinto, lugar de entrega.
+        """Cliente y, si es distinto, el lugar del evento o, sin él, el de entrega.
 
         El calendario nativo etiqueta cada evento con el `display_name` del registro, que en
         `sale.order` es el número de pedido. El cliente lo quiere por nombre de cliente.
@@ -30,7 +33,8 @@ class SaleOrder(models.Model):
         """
         for order in self:
             cliente = order.partner_id.display_name or ''
-            entrega = order.partner_shipping_id.display_name or ''
+            entrega = (order._enteza_lugar_evento().display_name
+                       or order.partner_shipping_id.display_name or '')
             if entrega and entrega != cliente:
                 order.event_calendar_label = '%s · %s' % (cliente, entrega)
             else:

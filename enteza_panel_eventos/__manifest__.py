@@ -1,6 +1,6 @@
 {
     'name': 'Enteza - Panel de eventos del día',
-    'version': '19.0.5.0.0',
+    'version': '19.0.5.1.0',
     'category': 'Sales/Rental',
     'summary': 'Panel con calendario, pedidos del día y material necesario en una sola pantalla',
     'description': """

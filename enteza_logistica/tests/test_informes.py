@@ -96,6 +96,7 @@ class TestInformes(LogisticaCommon):
         self.assertEqual(valores['datos'][pedidos[1].id][0]['pedido'], pedidos[1])
 
     def test_devolucion_sin_albaranes_y_con_faltas(self):
+        self._activar_albaranes(False)
         pedido = self._pedidos([10])[0]
         informe = self.env['report.enteza_logistica.devolucion'].with_user(self.user_puesto)
         datos = informe._get_report_values(pedido.ids)['datos'][pedido.id]

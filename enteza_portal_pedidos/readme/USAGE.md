@@ -1,24 +1,43 @@
 ## Cliente (portal)
 
-1. Entrar en el portal y abrir una solicitud nueva (`/my/solicitud/nueva`) o una existente
-   (`/my/solicitud/<id>`).
-2. Indicar la fecha del evento. La entrega y la retirada se derivan solas (un día antes y un
-   día después) y se pueden ajustar.
-3. Añadir artículos en la rejilla, filtrando por categoría o por las dimensiones de búsqueda.
-   El semáforo de disponibilidad es orientativo y solo se ve si la compañía lo tiene activado.
-4. En artículos con envase, conviene teclear cantidades múltiplo del envase (25, 50, 75...). Si
-   no lo son, la cantidad se guarda igualmente y la rejilla muestra un aviso con el artículo, la
-   cantidad y los múltiplos más cercanos; se puede corregir o dejar como está.
-5. Enviar la solicitud. El comercial recibe el aviso y responde desde el mismo portal
-   (mensaje, aceptar o pedir cambios).
+1. Abrir «Solicitudes de pedido» en «Mi cuenta» y crear una solicitud nueva, o repetir un pedido
+   anterior desde la pestaña «Pedidos» (con «Repetir», que reemplaza lo que hubiera en preparación).
+2. Indicar la fecha del evento. La entrega y la retirada se calculan solas (un día antes y un día después)
+   y se pueden cambiar. Si después cambia la fecha del evento, vuelven a ser las automáticas.
+3. Escribir las cantidades. Se guardan solas. El punto separa miles: «1.000» son mil. Si un artículo va en
+   cajas y la cantidad no las llena, se avisa en ámbar, pero se acepta.
+4. Pulsar «Enviar solicitud», repasar y confirmar el envío.
+5. Seguir el estado: En preparación, Enviada, En revisión, Tienes una propuesta, Propuesta aceptada,
+   Confirmada o Cancelada.
+En el resumen, el selector «Familia» deja a la vista solo los artículos de esa categoría.
+6. Con una propuesta: ver qué cambia y firmar, aceptar sin firmar o pedir cambios. Firmar confirma el
+   pedido; aceptar sin firmar solo avisa al comercial.
 
-## Repetir un pedido anterior
+### Buscar y filtrar
 
-En un pedido anterior, usar la opción de repetir pedido (`/my/solicitudes/<id>/repetir`). Se crea una solicitud nueva con sus líneas. Se copian
-todas las líneas; las que no son múltiplo del envase se avisan una sola vez en un aviso amarillo
-con la lista. Solo se omite (con aviso) una línea cuya unidad no es la base del artículo.
+Por defecto se ven los «Próximos» (evento hoy o posterior); también «Pasados» y «Todos». El buscador
+admite parte de la referencia, del número de pedido o del nombre o código de un artículo. En «Más
+filtros»: fecha del evento (desde / hasta), estado, «Cambio solicitado» y, en Solicitudes,
+«Pendiente de mí». Al poner una fecha o «Pendiente de mí» sin elegir periodo se miran todos.
+
+### Pedir un cambio
+
+En el detalle del pedido, o en el resumen de una solicitud enviada o en revisión, pulsar «Pedir un
+cambio» y explicar qué se quiere (máximo 5.000 caracteres). Desde el martes anterior al evento se
+avisa de que puede tener recargo o no ser posible. Mientras no se conteste se ve la marca «Cambio
+solicitado». Con el evento pasado o sin fecha no se ofrece.
 
 ## Comercial
 
-Las solicitudes enviadas aparecen como presupuestos de alquiler en Ventas. Una solicitud
-puede llegar con cantidades no múltiplo del envase: el cliente solo recibió un aviso al guardar.
+1. Las solicitudes llegan a la bandeja «Solicitudes de clientes» del menú de Alquiler, ordenadas por fecha de
+   entrega, con una actividad y un correo.
+2. «Tomar la solicitud» la pasa a revisión.
+3. Ajustar lo necesario. El pedido muestra los cambios respecto a lo que pidió el cliente.
+4. «Enviar propuesta al cliente», o «Devolver al cliente» con el motivo para que la corrija él.
+5. Si el cliente firma, el pedido se confirma solo. Si falta material, no se confirma y queda una
+   actividad para revisarlo.
+6. Peticiones de cambio: llegan como actividad «Cambio de pedido (portal)» (y correo, si está
+   activado) y se listan en Alquiler → «Cambios solicitados». Aplicar a mano lo que corresponda y
+   pulsar «Cambio atendido» en el pedido: la respuesta es obligatoria, se ve en el portal y se envía
+   por correo a quien lo pidió. Tomar o confirmar no quitan la marca; enviar propuesta, devolver al
+   cliente o cancelar sí.

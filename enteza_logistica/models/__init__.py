@@ -9,5 +9,6 @@ from . import product_product
 from . import stock_move
 from . import sale_order_congelacion
 from . import sale_order_ampliacion
+from . import sale_order_evento
 from . import sale_order_line_congelacion
 from . import stock_picking

@@ -1,3 +1,9 @@
+19.0.2.1.0
+~~~~~~~~~~
+
+* Spec 014: datos del evento en las ampliaciones (los del principal, en solo lectura y sin
+  avisos) y lugar del evento en la consolidación.
+
 19.0.2.0.0
 ~~~~~~~~~~
 

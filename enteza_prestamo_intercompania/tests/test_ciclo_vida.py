@@ -191,6 +191,30 @@ class TestCicloVida(TransactionCase):
             self.producto, self.almacen, self.desde, self.hasta,
         )
         self.assertEqual(disponible[self.producto.id], 840)
+        # Sin contar este préstamo está todo libre: su albarán tampoco debe pesar.
+        sin_el = motor.disponible(
+            self.producto, self.almacen, self.desde, self.hasta, ignorar_prestamos=prestamo,
+        )
+        self.assertEqual(sin_el[self.producto.id], 900)
+
+    def test_el_popover_descuenta_una_sola_vez_lo_aprobado(self):
+        """19.0.10.2.0: el albarán de salida ya lo resta Odoo."""
+        self._dar_stock(900)
+        prestamo = self._crear_prestamo(60)
+        prestamo.action_reservar()
+        pedido = self.env['sale.order'].with_context(in_rental_app=True).create({
+            'partner_id': self.env['res.partner'].create({'name': 'Cliente popover'}).id,
+            'warehouse_id': self.almacen.id,
+            'event_date': self.desde.date(),
+            'rental_start_date': self.desde,
+            'rental_return_date': self.hasta,
+            'order_line': [Command.create({
+                'product_id': self.producto.id, 'product_uom_qty': 1})],
+        })
+        self.assertEqual(pedido.order_line.virtual_available_at_date, 840)
+        prestamo.with_user(self.responsable).action_aprobar()
+        pedido.order_line.invalidate_recordset()
+        self.assertEqual(pedido.order_line.virtual_available_at_date, 840)
 
     def test_no_se_puede_aprobar_desde_borrador(self):
         """Sin pasar por la reserva no hay nada comprometido que aprobar."""

@@ -252,3 +252,8 @@ mensaje del servidor.
   varios días acaban solapándose de verdad. Ahora que las existencias van por almacén, este es
   el único hueco que queda en el cálculo.
 - Filtro por compañía visible, si Stileum llega a tener volumen.
+
+## Lugar del evento (19.0.5.1.0)
+
+La columna «Lugar» del panel y del parte del día muestra el lugar del evento (catálogo de
+`rental_custom`) y, si el pedido no tiene, la dirección de entrega distinta del cliente.

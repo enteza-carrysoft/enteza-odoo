@@ -7,7 +7,7 @@
         `portal.language_selector` (fichero `portal/views/portal_templates.xml` del core)
         hace `len(frontend_languages) > 1` sin protegerse de que `frontend_languages` no
         exista. Esa variable la rellena normalmente el módulo `website` (selector de idioma
-        del sitio público); como aquí NO se instala `website` a propósito (PRP §2.1), la
+        del sitio público); sin `website` instalado la
         variable nunca se crea y `len(None)` revienta con un 500 real, verificado contra
         `enteza26` el 2026-08-08 al abrir `/my/solicitudes`:
 
@@ -79,93 +79,6 @@
     </template>
 
     <!--
-        Lista de solicitudes (PRP §8.1, §9.4). Mismo idioma que las páginas nativas del
-        portal (`portal.portal_table` + `portal.pager`), para que se sienta parte del mismo
-        sitio y no un módulo aparte.
-    -->
-    <template id="portal_my_solicitudes" name="Mis solicitudes de pedido">
-        <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="True"/>
-
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="mb-0">Mis solicitudes de pedido</h2>
-                <a href="/my/solicitud/nueva" class="btn btn-primary">
-                    <i class="fa fa-plus me-1"/> Nueva solicitud
-                </a>
-            </div>
-
-            <t t-if="not solicitudes">
-                <p class="text-muted">Todavía no has enviado ninguna solicitud.</p>
-            </t>
-
-            <t t-if="solicitudes" t-call="portal.portal_table">
-                <thead>
-                    <tr class="active">
-                        <th>Referencia</th>
-                        <th>Fecha del evento</th>
-                        <th>Enviada</th>
-                        <th class="text-end">Importe</th>
-                        <th class="text-end">Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <t t-foreach="solicitudes" t-as="solicitud">
-                        <tr>
-                            <td>
-                                <a t-attf-href="/my/solicitud/#{solicitud.id}#{'/resumen' if solicitud.enteza_portal_state != 'composing' else ''}">
-                                    <t t-esc="solicitud.enteza_portal_ref or solicitud.name"/>
-                                </a>
-                            </td>
-                            <td><span t-field="solicitud.event_date"/></td>
-                            <td><span t-field="solicitud.enteza_portal_submitted_on"/></td>
-                            <td class="text-end"><span t-field="solicitud.amount_total"/></td>
-                            <td class="text-end">
-                                <t t-esc="estados_portal.get(solicitud.enteza_portal_state)"/>
-                            </td>
-                        </tr>
-                    </t>
-                </tbody>
-            </t>
-
-            <t t-if="pager">
-                <div class="o_portal_pager text-center">
-                    <t t-call="portal.pager"/>
-                </div>
-            </t>
-
-            <!-- Repetir un pedido anterior (PRP §9.4): copia las líneas con fechas vacías.
-                 PRP v2 §F3: si ya hay una solicitud en composición, esto REEMPLAZA su
-                 contenido -de ahí la confirmación antes de enviar el formulario. -->
-            <t t-if="pedidos_repetibles">
-                <h3 class="mt-4">Repetir un pedido anterior</h3>
-                <div class="row">
-                    <t t-foreach="pedidos_repetibles" t-as="pedido">
-                        <div class="col-md-4 mb-2">
-                            <div class="card h-100">
-                                <div class="card-body d-flex flex-column">
-                                    <h5 class="card-title" t-esc="pedido.name"/>
-                                    <p class="card-text text-muted">
-                                        <span t-field="pedido.event_date"/>
-                                    </p>
-                                    <form t-attf-action="/my/solicitudes/#{pedido.id}/repetir"
-                                          method="post" class="mt-auto"
-                                          onsubmit="return confirm('Si ya tienes una solicitud a medio montar, esto reemplazará sus líneas por las de este pedido. ¿Continuar?');">
-                                        <input type="hidden" name="csrf_token"
-                                               t-att-value="request.csrf_token()"/>
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm">
-                                            Repetir este pedido
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </t>
-                </div>
-            </t>
-        </t>
-    </template>
-
-    <!--
         Pantalla de edición (PRP §9). Solo monta el punto de anclaje del componente OWL: el
         `orderId` viaja por un `<script type="application/json">` con un entero sin escapar
         (nada que pueda romper el JSON), no por el mecanismo de `props` de `owl-component`
@@ -176,6 +89,10 @@
         <t t-call="portal.portal_layout">
             <t t-set="breadcrumbs_searchbar" t-value="True"/>
             <script type="application/json" id="enteza_portal_pedidos_data">{"orderId": <t t-esc="order.id"/>}</script>
+            <div t-if="motivo" class="alert alert-info" role="status">
+                <strong>Tu comercial te pide que revises esta solicitud:</strong>
+                <div t-out="motivo"/>
+            </div>
             <div t-if="avisos_repetir" class="alert alert-warning" role="alert">
                 <p class="mb-1">Se han copiado todas las líneas, pero estas cantidades no son múltiplo del envase. Revísalas:</p>
                 <ul class="mb-0">
@@ -183,7 +100,7 @@
                 </ul>
             </div>
             <div t-if="omitidas" class="alert alert-warning" role="alert">
-                <p class="mb-1">Al repetir el pedido se han omitido estas líneas porque su unidad no es la unidad base del artículo:</p>
+                <p class="mb-1">Al repetir el pedido no se han podido copiar estos artículos:</p>
                 <ul class="mb-0">
                     <li t-foreach="omitidas" t-as="mensaje"><t t-esc="mensaje"/></li>
                 </ul>
@@ -207,84 +124,131 @@
         <t t-call="portal.portal_layout">
             <t t-set="breadcrumbs_searchbar" t-value="True"/>
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="mb-0">
-                    <t t-esc="order.enteza_portal_ref or order.name"/>
-                </h2>
-                <span class="badge text-bg-secondary">
-                    <t t-esc="estados_portal.get(order.enteza_portal_state)"/>
-                </span>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="mb-0" t-esc="order.enteza_portal_ref or 'Solicitud sin enviar'"/>
+                <div class="d-flex gap-2">
+                    <span class="badge text-bg-primary fs-6" t-esc="order._enteza_portal_etiqueta()"/>
+                    <span t-if="order.enteza_portal_cambio_el" class="badge text-bg-warning fs-6">
+                        Cambio solicitado
+                    </span>
+                </div>
             </div>
 
-            <t t-if="error_dialogo">
-                <div class="alert alert-danger" t-esc="error_dialogo"/>
-            </t>
+            <div t-if="error_dialogo" class="alert alert-danger" role="alert" t-esc="error_dialogo"/>
 
-            <div class="row mb-4">
+            <a t-if="order.enteza_portal_state == 'composing'"
+               t-attf-href="/my/solicitud/#{order.id}" class="btn btn-primary mb-3">
+                Seguir editando
+            </a>
+
+            <div t-if="len(familias) > 1" class="d-flex align-items-center gap-2 mb-3 d-print-none">
+                <label class="form-label mb-0 text-nowrap" for="enteza_familia">Familia</label>
+                <select class="form-select w-auto mw-100" id="enteza_familia">
+                    <option value="">Todas las familias</option>
+                    <option t-foreach="familias" t-as="familia" t-att-value="familia[0]">
+                        <t t-esc="familia[1]"/> (<t t-esc="familia[2]"/>)
+                    </option>
+                </select>
+            </div>
+
+            <t t-if="propuesta" t-call="enteza_portal_pedidos.portal_solicitud_propuesta"/>
+
+            <div class="row mb-3">
                 <div class="col-md-6">
                     <h5>Datos del evento</h5>
                     <ul class="list-unstyled">
-                        <li>Fecha del evento: <span t-field="order.event_date"/></li>
-                        <li>Entrega: <span t-field="order.rental_start_date"/></li>
-                        <li>Retirada: <span t-field="order.rental_return_date"/></li>
-                        <li>Almacén: <t t-esc="order.warehouse_id.name"/></li>
-                        <li>Líneas: <t t-esc="order.enteza_portal_line_count"/></li>
-                        <li>Importe (sin IVA): <span t-field="order.amount_untaxed"/></li>
+                        <li>Evento: <strong t-esc="fechas['evento']"/></li>
+                        <li>Entrega: <t t-esc="fechas['entrega']"/></li>
+                        <li>Retirada: <t t-esc="fechas['retirada']"/></li>
+                        <li t-if="mostrar_importes">
+                            Importe (sin IVA): <span t-field="order.amount_untaxed"/>
+                        </li>
                     </ul>
-                    <t t-if="order.enteza_portal_customer_note">
-                        <p>
-                            <strong>Tu comentario:</strong><br/>
-                            <t t-esc="order.enteza_portal_customer_note"/>
-                        </p>
-                    </t>
+                    <p t-if="order.enteza_portal_customer_note">
+                        <strong>Tu comentario:</strong><br/>
+                        <span style="white-space: pre-line" t-esc="order.enteza_portal_customer_note"/>
+                    </p>
                 </div>
-                <div class="col-md-6">
-                    <h5>Seguimiento</h5>
+                <div t-if="timeline" class="col-md-6">
+                    <h5>Documentos</h5>
                     <ul class="list-unstyled">
-                        <t t-foreach="timeline" t-as="paso">
-                            <li>
-                                <a t-att-href="paso['url']" t-esc="paso['label']"/>
-                            </li>
-                        </t>
+                        <li t-foreach="timeline" t-as="paso">
+                            <a t-att-href="paso['url']" t-esc="paso['label']"/>
+                        </li>
                     </ul>
                 </div>
             </div>
 
-            <t t-if="diff_rows">
-                <h5>Lo que propone el comercial</h5>
-                <p class="text-muted">
-                    En rojo lo que se ha quitado, en amarillo lo que ha cambiado de
-                    cantidad, en verde lo que se ha añadido.
-                </p>
-                <div class="table-responsive">
-                    <table class="table table-sm">
-                        <thead>
-                            <tr>
-                                <th>Artículo</th>
-                                <th class="text-end">Solicitaste</th>
-                                <th class="text-end">Te proponemos</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <t t-foreach="diff_rows" t-as="fila">
-                                <tr t-attf-class="{{ 'table-warning' if fila['state'] == 'changed' else ('table-danger' if fila['state'] == 'removed' else ('table-success' if fila['state'] == 'added' else '')) }}">
-                                    <td t-esc="fila['product_name']"/>
-                                    <td class="text-end" t-esc="fila['qty_original']"/>
-                                    <td class="text-end" t-esc="fila['qty_actual']"/>
-                                </tr>
-                            </t>
-                        </tbody>
-                    </table>
-                </div>
+            <!-- Con propuesta, lo importante son los cambios: la lista completa, plegada. -->
+            <details t-att-open="None if propuesta else 'open'" class="mb-4" id="enteza_articulos">
+                <summary class="h5">Artículos (<t t-esc="len(articulos)"/>)</summary>
+                <table class="table table-sm mt-2">
+                    <tbody>
+                        <tr t-foreach="articulos" t-as="articulo" t-att-data-familia="articulo['familia_id']">
+                            <td t-esc="articulo['product_name']"/>
+                            <td class="small text-muted d-none d-md-table-cell" t-esc="articulo['familia']"/>
+                            <td class="text-end" t-esc="numero(articulo['qty'])"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </details>
 
-                <!-- Decisión pendiente, por encima de la conversación (PRP v2 §8.3):
-                     «Acepto» no confirma el pedido, la firma sigue siendo la nativa del
-                     presupuesto -esto solo avisa al comercial de que puede prepararlo. -->
-                <div class="d-flex gap-2 mb-3">
-                    <form t-attf-action="/my/solicitud/#{order.id}/aceptar" method="post">
+            <t t-call="enteza_portal_pedidos.portal_form_cambio"/>
+
+            <t t-call="enteza_portal_pedidos.portal_solicitud_conversacion"/>
+        </t>
+    </template>
+
+    <!-- La decisión pendiente del cliente, por encima de todo lo demás. -->
+    <template id="portal_solicitud_propuesta" name="Propuesta del comercial">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Lo que te proponemos</h5>
+                <p t-if="not diff_fechas and not diff_cambios">
+                    Podemos servirte la solicitud tal como la pediste.
+                </p>
+                <table t-else="" class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Qué cambia</th>
+                            <th class="text-end">Pediste</th>
+                            <th class="text-end">Te proponemos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="diff_fechas" t-as="fecha" class="table-warning">
+                            <td t-esc="fecha[0]"/>
+                            <td class="text-end" t-esc="fecha[1]"/>
+                            <td class="text-end" t-esc="fecha[2]"/>
+                        </tr>
+                        <tr t-foreach="diff_cambios" t-as="fila" t-att-data-familia="fila['familia_id']"
+                            t-attf-class="table-#{fila['state'] == 'removed' and 'danger' or fila['state'] == 'added' and 'success' or 'warning'}">
+                            <td t-esc="fila['product_name']"/>
+                            <td class="text-end">
+                                <t t-if="fila['state'] == 'added'">—</t>
+                                <t t-else="" t-esc="numero(fila['qty_original'])"/>
+                            </td>
+                            <td class="text-end">
+                                <t t-if="fila['state'] == 'removed'">No disponible</t>
+                                <t t-else="" t-esc="numero(fila['qty_actual'])"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <p t-if="order.enteza_portal_aceptada_el" class="text-success mb-2">
+                    Has aceptado la propuesta. Tu comercial confirmará el pedido.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a t-if="puede_firmar" t-att-href="order.get_portal_url()" class="btn btn-primary">
+                        Ver presupuesto y firmar
+                    </a>
+                    <form t-if="not order.enteza_portal_aceptada_el"
+                          t-attf-action="/my/solicitud/#{order.id}/aceptar" method="post">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                        <button type="submit" class="btn btn-success">
-                            Acepto la propuesta
+                        <button type="submit"
+                                t-attf-class="btn #{'btn-outline-primary' if puede_firmar else 'btn-primary'}">
+                            Aceptar sin firmar
                         </button>
                     </form>
                     <button type="button" class="btn btn-outline-secondary"
@@ -292,79 +256,55 @@
                         Pedir cambios
                     </button>
                 </div>
-                <div class="collapse mb-3" id="enteza_form_cambios">
-                    <form t-attf-action="/my/solicitud/#{order.id}/cambios" method="post" class="card card-body">
-                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                        <label class="form-label small">¿Qué te gustaría cambiar?</label>
-                        <textarea name="body" class="form-control mb-2" rows="3" required="required"/>
-                        <button type="submit" class="btn btn-primary align-self-start">Enviar</button>
-                    </form>
-                </div>
-
-                <p class="text-muted">
-                    También puedes revisar el presupuesto actualizado y, si estás de
-                    acuerdo, aceptarlo y firmarlo directamente desde ahí.
+                <p t-if="puede_firmar" class="small text-muted mt-2 mb-0">
+                    Al firmar, el pedido queda confirmado. Si aceptas sin firmar, lo confirmará
+                    tu comercial.
                 </p>
-            </t>
-
-            <t t-if="order.enteza_portal_state == 'composing'">
-                <a t-attf-href="/my/solicitud/#{order.id}" class="btn btn-primary mb-3">
-                    Seguir editando
-                </a>
-            </t>
-
-            <!-- Conversación con el comercial (PRP v2 §8.3). Los 3 últimos mensajes
-                 visibles, el resto plegado -progressive disclosure: no hace falta ver todo
-                 el histórico para escribir un mensaje nuevo. -->
-            <t t-if="order.enteza_portal_state != 'none'">
-                <h5 class="mt-4">Conversación</h5>
-                <t t-if="not mensajes">
-                    <p class="text-muted small">Todavía no hay mensajes.</p>
-                </t>
-                <t t-else="">
-                    <div class="enteza_mensajes">
-                        <t t-foreach="mensajes[:3]" t-as="mensaje" t-key="mensaje['id']">
-                            <div class="border rounded p-2 mb-2">
-                                <div class="d-flex justify-content-between small text-muted">
-                                    <strong t-esc="mensaje['author']"/>
-                                    <span t-esc="mensaje['date']"/>
-                                </div>
-                                <div t-out="mensaje['body']"/>
-                            </div>
-                        </t>
-                    </div>
-                    <t t-if="len(mensajes) > 3">
-                        <a href="#" class="small" data-bs-toggle="collapse"
-                           data-bs-target="#enteza_mensajes_resto">
-                            Ver los <t t-esc="len(mensajes) - 3"/> anteriores
-                        </a>
-                        <div class="collapse mt-2" id="enteza_mensajes_resto">
-                            <t t-foreach="mensajes[3:]" t-as="mensaje" t-key="mensaje['id']">
-                                <div class="border rounded p-2 mb-2">
-                                    <div class="d-flex justify-content-between small text-muted">
-                                        <strong t-esc="mensaje['author']"/>
-                                        <span t-esc="mensaje['date']"/>
-                                    </div>
-                                    <div t-out="mensaje['body']"/>
-                                </div>
-                            </t>
-                        </div>
-                    </t>
-                </t>
-
-                <a href="#" class="small d-block mt-2" data-bs-toggle="collapse"
-                   data-bs-target="#enteza_form_mensaje">
-                    Escribir al comercial
-                </a>
-                <div class="collapse mt-2" id="enteza_form_mensaje">
-                    <form t-attf-action="/my/solicitud/#{order.id}/mensaje" method="post" class="card card-body">
+                <div class="collapse mt-3" id="enteza_form_cambios">
+                    <form t-attf-action="/my/solicitud/#{order.id}/cambios" method="post">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                        <textarea name="body" class="form-control mb-2" rows="3" required="required"/>
-                        <button type="submit" class="btn btn-primary align-self-start">Enviar</button>
+                        <label class="form-label" for="enteza_cambios_body">¿Qué te gustaría cambiar?</label>
+                        <textarea id="enteza_cambios_body" name="body" class="form-control mb-2"
+                                  rows="3" required="required" maxlength="5000"/>
+                        <button type="submit" class="btn btn-primary">Enviar</button>
                     </form>
                 </div>
-            </t>
-        </t>
+            </div>
+        </div>
+    </template>
+
+    <template id="portal_solicitud_conversacion" name="Conversación de la solicitud">
+        <t t-call="enteza_portal_pedidos.portal_conversacion_mensajes"/>
+        <details class="mt-2" t-att-open="'open' if texto_mensaje else None">
+            <summary>Escribir a tu comercial</summary>
+            <form t-attf-action="/my/solicitud/#{order.id}/mensaje" method="post" class="mt-2">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <textarea name="body" class="form-control mb-2" rows="3" required="required"
+                          maxlength="5000" aria-label="Mensaje" t-esc="texto_mensaje"/>
+                <button type="submit" class="btn btn-primary">Enviar</button>
+            </form>
+        </details>
+    </template>
+
+    <!-- Los 3 últimos mensajes a la vista y el resto plegado. Compartida con el pedido. -->
+    <template id="portal_conversacion_mensajes" name="Mensajes de la conversación">
+        <h5>Conversación</h5>
+        <p t-if="not mensajes" class="text-muted small">Todavía no hay mensajes.</p>
+        <t t-foreach="mensajes[:3]" t-as="mensaje" t-call="enteza_portal_pedidos.portal_solicitud_mensaje"/>
+        <details t-if="len(mensajes) > 3" class="mb-2">
+            <summary class="small">Ver los <t t-esc="len(mensajes) - 3"/> anteriores</summary>
+            <t t-foreach="mensajes[3:]" t-as="mensaje" t-call="enteza_portal_pedidos.portal_solicitud_mensaje"/>
+        </details>
+    </template>
+
+    <template id="portal_solicitud_mensaje" name="Mensaje de la solicitud">
+        <div t-attf-class="border rounded p-2 mb-2 #{'bg-light' if mensaje['is_customer'] else ''}">
+            <div class="d-flex justify-content-between small text-muted">
+                <strong t-esc="mensaje['author']"/>
+                <span t-esc="mensaje['date']"/>
+            </div>
+            <div t-out="mensaje['body']"/>
+        </div>
     </template>
 
 </odoo>
