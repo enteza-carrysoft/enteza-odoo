@@ -34,7 +34,8 @@ class TestFirma(PortalPedidosMixin, HttpCase):
         pedido.require_signature = True
         self.assertFalse(pedido._has_to_be_signed())
         pedido.action_enteza_portal_submit(
-            header={'event_date': '2099-05-15'}, lines=self.cesto({self.silla: 1}))
+            header={'event_date': '2099-05-15'}, lines=self.cesto({self.silla: 1}),
+            evento=self.evento_completo())
         self.assertFalse(pedido._has_to_be_signed())
         pedido.require_payment = True
         self.assertFalse(pedido._has_to_be_paid())

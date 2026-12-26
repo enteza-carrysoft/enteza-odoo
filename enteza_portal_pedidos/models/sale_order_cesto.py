@@ -161,14 +161,16 @@ class SaleOrder(models.Model):
     # Guardar
     # ------------------------------------------------------------------
 
-    def _enteza_portal_guardar(self, header=None, lines=None, customer_note=None):
-        """Guarda lo que venga (cabecera, cesto o comentario) y devuelve el estado real."""
+    def _enteza_portal_guardar(self, header=None, lines=None, customer_note=None, evento=None):
+        """Guarda lo que venga (fechas, evento, cesto o comentario) y devuelve el estado real."""
         self.ensure_one()
         self._enteza_portal_check_composing()
 
         avisos, avisos_fechas = [], []
         if header:
             avisos_fechas = self._enteza_portal_escribir_header(header)
+        if evento is not None:
+            self._enteza_portal_escribir_evento(evento)
         if customer_note is not None:
             if not isinstance(customer_note, str):
                 raise ValidationError(_("El comentario no es válido."))

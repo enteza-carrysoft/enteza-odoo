@@ -9,7 +9,7 @@ import json
 from odoo import http
 from odoo.tests.common import HttpCase, new_test_user, tagged
 
-from .common import dia
+from .common import crear_tipo_y_lugar, dia
 
 
 @tagged('post_install', '-at_install')
@@ -132,8 +132,10 @@ class TestPortalHttp(HttpCase):
         pedido = self.env['sale.order'].search([
             ('partner_id', '=', self.partner_a.id), ('enteza_portal_state', '=', 'composing')])
         self.assertEqual(len(pedido), 1)
+        tipo, lugar = crear_tipo_y_lugar(self.env)
         params = {
             'order_id': pedido.id, 'header': {'event_date': dia(60)},
+            'evento': {'tipo_id': tipo.id, 'comensales': 150, 'lugar_id': lugar.id},
             'lines': [{'product_id': producto.id, 'qty': 1200},
                       {'product_id': mesa.id, 'qty': 2}]}
         guardado = self._jsonrpc('/enteza_portal/solicitud/guardar', params).json()['result']

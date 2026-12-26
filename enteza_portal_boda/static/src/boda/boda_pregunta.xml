@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_boda.BodaPregunta">
+        <div class="enteza_boda_pregunta mb-3">
+            <t t-if="oculta"/>
+
+            <label t-elif="props.pregunta.tipo === 'bool'" class="form-check form-switch mb-0">
+                <input type="checkbox" class="form-check-input" role="switch"
+                       t-att-checked="valor" t-att-disabled="props.disabled" t-on-change="onBool"/>
+                <span class="form-check-label" t-esc="props.pregunta.etiqueta"/>
+            </label>
+
+            <t t-elif="props.pregunta.tipo === 'opcion'">
+                <label class="form-label mb-0" t-esc="props.pregunta.etiqueta"/>
+                <select class="form-select" t-att-aria-label="props.pregunta.etiqueta"
+                        t-att-disabled="props.disabled" t-on-change="onOpcion">
+                    <option value="" t-att-selected="!valor">Elige…</option>
+                    <option t-foreach="opciones" t-as="opcion" t-key="opcion.id"
+                            t-att-value="opcion.id" t-att-selected="opcion.id === valor">
+                        <t t-esc="texto(opcion)"/>
+                    </option>
+                </select>
+            </t>
+
+            <t t-elif="props.pregunta.tipo === 'seleccion'">
+                <label class="form-label mb-0" t-esc="props.pregunta.etiqueta"/>
+                <select class="form-select" t-att-aria-label="props.pregunta.etiqueta"
+                        t-att-disabled="props.disabled" t-on-change="onSeleccion">
+                    <option t-foreach="props.pregunta.opciones" t-as="opcion" t-key="opcion.id"
+                            t-att-value="opcion.id" t-att-selected="opcion.id === valor">
+                        <t t-esc="opcion.nombre"/>
+                    </option>
+                </select>
+            </t>
+
+            <t t-elif="props.pregunta.tipo === 'entero'">
+                <label class="form-label mb-0" t-esc="props.pregunta.etiqueta"/>
+                <input type="number" min="0" max="1000" step="1" inputmode="numeric"
+                       class="form-control" t-att-aria-label="props.pregunta.etiqueta"
+                       t-att-value="valor" t-att-disabled="props.disabled" t-on-change="onEntero"/>
+            </t>
+
+            <BodaMesas t-elif="props.pregunta.tipo === 'mesas'" filas="valor"
+                       opciones="props.pregunta.opciones" comensales="props.comensales"
+                       disabled="props.disabled"/>
+
+            <t t-elif="props.pregunta.tipo === 'manteles'">
+                <t t-if="props.colores and props.colores.length">
+                    <label class="form-label small mb-0">Ver manteles de un color</label>
+                    <select class="form-select mb-3" aria-label="Color del mantel"
+                            t-att-disabled="props.disabled" t-on-change="onColor">
+                        <option value="">Todos los colores</option>
+                        <option t-foreach="props.colores" t-as="color" t-key="color"
+                                t-att-value="color" t-att-selected="color === state.color">
+                            <t t-esc="color"/>
+                        </option>
+                    </select>
+                </t>
+                <div t-foreach="valor" t-as="fila" t-key="fila.clave" class="mb-2">
+                    <label class="form-label mb-0">
+                        Mantel · <t t-esc="fila.formato"/> (<t t-esc="fila.plazas"/> plazas)
+                    </label>
+                    <div t-if="fila.sin_mantel" class="text-muted">Esta mesa va sin mantel.</div>
+                    <select t-else="" class="form-select" aria-label="Mantel de la mesa"
+                            t-att-disabled="props.disabled"
+                            t-on-change="(ev) => this.onMantel(fila, ev)">
+                        <option value="" t-att-selected="!fila.mantel_id">Elige…</option>
+                        <option t-foreach="manteles(fila)" t-as="opcion" t-key="opcion.id"
+                                t-att-value="opcion.id"
+                                t-att-selected="opcion.id === fila.mantel_id">
+                            <t t-esc="texto(opcion)"/>
+                        </option>
+                    </select>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

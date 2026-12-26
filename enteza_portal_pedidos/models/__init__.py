@@ -5,9 +5,11 @@ from . import product_product
 from . import res_partner
 from . import res_company
 from . import res_config_settings
+from . import enteza_lugar
 from . import sale_order_line
 from . import sale_order
 from . import sale_order_fechas
+from . import sale_order_evento
 from . import sale_order_cesto
 from . import sale_order_catalogo
 from . import sale_order_envases

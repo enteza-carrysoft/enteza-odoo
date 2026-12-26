@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_boda.BodaPanel">
+        <div class="enteza_boda_panel" t-ref="root">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <strong>Asistente de boda</strong>
+                <button type="button" class="btn btn-link p-0" t-att-disabled="state.ocupado"
+                        t-on-click="onSalir">
+                    Volver a la solicitud
+                </button>
+            </div>
+
+            <div t-if="state.paso">
+                <div class="small text-muted">
+                    Paso <t t-esc="state.paso.indice + 1"/> de <t t-esc="state.paso.pasos.length"/>
+                </div>
+                <h5 class="mb-3" t-esc="state.paso.titulo"/>
+                <t t-foreach="state.paso.preguntas" t-as="pregunta"
+                   t-key="state.paso.paso + '_' + pregunta.nombre">
+                    <BodaPregunta pregunta="pregunta" valores="state.valores"
+                                  colores="state.paso.colores" comensales="props.order.comensales"
+                                  disabled="state.ocupado"/>
+                </t>
+            </div>
+
+            <div t-elif="state.propuesta">
+                <h5 class="mb-3">
+                    Esto es lo que se añadirá para <t t-esc="props.order.comensales"/> comensales
+                </h5>
+                <BodaPropuesta propuesta="state.propuesta"/>
+            </div>
+
+            <div t-if="state.ocupado" class="text-center p-3" role="status">
+                <i class="fa fa-spinner fa-spin fa-2x" aria-hidden="true"/>
+                <span class="visually-hidden">Cargando</span>
+            </div>
+
+            <div class="enteza_boda_acciones">
+                <div t-if="state.error" class="alert alert-danger enteza_mensaje py-2 mb-2"
+                     role="alert">
+                    <t t-esc="state.error"/>
+                    <button type="button" class="btn btn-link btn-sm d-block p-0"
+                            t-att-disabled="state.ocupado" t-on-click="abrir">
+                        Empezar de nuevo el asistente
+                    </button>
+                </div>
+                <div t-if="state.paso or state.propuesta" class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary flex-fill"
+                            t-att-disabled="state.ocupado" t-on-click="onAtras">
+                        Atrás
+                    </button>
+                    <button t-if="state.paso" type="button" class="btn btn-primary flex-fill"
+                            t-att-disabled="state.ocupado" t-on-click="onSiguiente">
+                        Siguiente
+                    </button>
+                    <button t-else="" type="button" class="btn btn-primary flex-fill"
+                            t-att-disabled="state.ocupado" t-on-click="onAnadir">
+                        <t t-if="state.propuesta.se_perderan.length">Sustituir y añadir</t>
+                        <t t-else="">Añadir a mi solicitud</t>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

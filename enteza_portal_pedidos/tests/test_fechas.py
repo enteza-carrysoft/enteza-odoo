@@ -36,7 +36,8 @@ class TestFechas(PortalPedidosMixin, TransactionCase):
         pedido._enteza_portal_guardar(lines=self.cesto({self.silla: 1}))
         pedido._enteza_portal_guardar(customer_note='Hola')
         self.assertEqual(self._fechas(pedido), (dia(55), dia(65)))
-        pedido.action_enteza_portal_submit(header={'event_date': dia(60)})
+        pedido.action_enteza_portal_submit(
+            header={'event_date': dia(60)}, evento=self.evento_completo())
         self.assertEqual(self._fechas(pedido), (dia(55), dia(65)))
 
     def test_cambiar_el_evento_vuelve_a_automaticas(self):

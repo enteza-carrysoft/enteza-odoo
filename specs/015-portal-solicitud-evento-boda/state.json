@@ -1,0 +1,90 @@
+{
+  "spec_id": "015-portal-solicitud-evento-boda",
+  "title": "Portal: datos del evento y asistente de boda en la solicitud nueva",
+  "mode": "create",
+  "phase": "VERIFY",
+  "created_at": "2026-12-25T21:20:39.731Z",
+  "clarify": {
+    "licensed": "enterprise",
+    "target_version": "19.0",
+    "security": {
+      "portal": "auth=user; cada contacto actúa solo sobre solicitudes de su empresa; no gana permisos sobre modelos de lugares, tipos ni asistente; sudo solo tras comprobar la propiedad",
+      "datos_ocultos": "contactos, metre, teléfonos, observaciones de acceso, importes, precio por plaza, cobro, bodas anteriores y configuración del asistente",
+      "grupos_nuevos": "ninguno",
+      "lugar_libre": "el cliente escribe nombre y localidad como texto; no crea lugares",
+      "entorno": "copia de pruebas OVH, desechable para pruebas; producción no se toca"
+    },
+    "translations": [],
+    "at": "2026-12-25T21:21:10.262Z"
+  },
+  "modules": [
+    "enteza_portal_pedidos",
+    "enteza_portal_boda",
+    "enteza_asistente_boda",
+    "rental_custom"
+  ],
+  "approvals": {
+    "READ_SPEC": {
+      "at": "2026-12-25T23:01:10.690Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "0cffe74e32c42017e1938d7912d3fda37c3a771377aab106c39cc7a792448600",
+      "spec_hash": "9ae97168ce8bf2788a4113b2470a05fd4218195840e6718bf65ba24b8d2ba811"
+    },
+    "ARCHITECTURE": {
+      "at": "2026-12-25T23:13:36.030Z",
+      "via": "mcp-elicitation",
+      "by": null,
+      "comment": null,
+      "hash": "485eb8add05aa4843b7d084084dc9c79e16263712a030459785ac7950aa4653b",
+      "spec_hash": "9ae97168ce8bf2788a4113b2470a05fd4218195840e6718bf65ba24b8d2ba811",
+      "test_plan_skeleton": "edd702ffa1624d59e6dcfa05a69a02164c9daf6d8065a055832931e2e384750b"
+    }
+  },
+  "failures": 1,
+  "consecutive_failures": 1,
+  "iterations": 2,
+  "require_diagnosis": false,
+  "checkpoints": [
+    "cp-my3lwydf"
+  ],
+  "active_checkpoint": "cp-my3lwydf",
+  "verdict": {
+    "result": "FAILED",
+    "at": "2026-12-25T23:57:34.390Z",
+    "reason": "Seguridad APPROVED con observación MEDIA: boda/aplicar acepta una propuesta calculada desde Odoo por el comercial (asistente_escribir.py:97), roza AC9. Se cierra antes de seguir verificando."
+  },
+  "history": [
+    {
+      "phase": "CLARIFY",
+      "at": "2026-12-25T21:20:39.731Z"
+    },
+    {
+      "phase": "READ_SPEC",
+      "at": "2026-12-25T21:21:10.460Z"
+    },
+    {
+      "phase": "ARCHITECTURE",
+      "at": "2026-12-25T23:01:10.691Z"
+    },
+    {
+      "phase": "WRITE_CODE",
+      "at": "2026-12-25T23:13:36.032Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T23:55:10.302Z"
+    },
+    {
+      "phase": "FIX_LOOP",
+      "at": "2026-12-25T23:57:34.403Z"
+    },
+    {
+      "phase": "VERIFY",
+      "at": "2026-12-25T23:57:56.384Z"
+    }
+  ],
+  "updated_at": "2026-12-25T23:57:56.384Z",
+  "spec_loaded": "2026-12-25T21:21:11.144Z"
+}

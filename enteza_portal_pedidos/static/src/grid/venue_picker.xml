@@ -1,0 +1,68 @@
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_pedidos.VenuePicker">
+        <div class="enteza_lugar">
+            <span class="form-label small mb-0 d-block">Lugar del evento</span>
+
+            <div t-if="props.order.lugar and !libre and !state.cambiando" class="border rounded p-2 small">
+                <strong t-esc="props.order.lugar.nombre"/>
+                <t t-if="props.order.lugar.localidad"> · <t t-esc="props.order.lugar.localidad"/></t>
+                <div t-if="props.order.lugar.direccion" t-esc="props.order.lugar.direccion"/>
+                <div t-if="props.order.lugar.entrega">Entregas: <t t-esc="props.order.lugar.entrega"/></div>
+                <div t-if="props.order.lugar.recogida">Recogidas: <t t-esc="props.order.lugar.recogida"/></div>
+                <div t-if="props.order.lugar.vehiculo">Vehículo máximo: <t t-esc="props.order.lugar.vehiculo"/></div>
+                <a t-if="props.order.lugar.mapa" t-att-href="props.order.lugar.mapa"
+                   target="_blank" rel="noopener noreferrer" class="me-3">Ver en el mapa</a>
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                        t-att-disabled="props.disabled" t-on-click="onCambiar">Cambiar de lugar</button>
+            </div>
+
+            <div t-if="buscando">
+                <input type="search" class="form-control form-control-sm" maxlength="100"
+                       aria-label="Buscar lugar por nombre o localidad"
+                       placeholder="Busca por nombre o localidad"
+                       t-att-value="state.texto" t-att-disabled="props.disabled"
+                       t-on-input="onBuscar"/>
+                <div t-if="state.error" class="text-danger small" t-esc="state.error"/>
+                <div t-if="state.resultados" class="list-group mt-1">
+                    <button t-foreach="state.resultados" t-as="lugar" t-key="lugar.id" type="button"
+                            class="list-group-item list-group-item-action py-1 small"
+                            t-att-disabled="props.disabled" t-on-click="() => this.onElegir(lugar)">
+                        <strong t-esc="lugar.nombre"/>
+                        <t t-if="lugar.localidad"> · <t t-esc="lugar.localidad"/></t>
+                        <span t-if="lugar.direccion" class="d-block text-muted" t-esc="lugar.direccion"/>
+                    </button>
+                    <div t-if="!state.resultados.length" class="list-group-item py-1 small text-muted">
+                        No hay ningún lugar con ese texto.
+                    </div>
+                </div>
+                <button type="button" class="btn btn-link btn-sm p-0 me-3"
+                        t-att-disabled="props.disabled" t-on-click="onNoEncuentro">
+                    No encuentro el lugar
+                </button>
+                <button t-if="state.cambiando" type="button" class="btn btn-link btn-sm p-0"
+                        t-on-click="onCancelarCambio">Dejar el que estaba</button>
+            </div>
+
+            <div t-if="libre" class="row g-2">
+                <div class="col-12 col-sm-7">
+                    <input type="text" class="form-control form-control-sm" maxlength="120"
+                           aria-label="Nombre del lugar" placeholder="Nombre del lugar"
+                           t-att-value="state.nombre" t-att-disabled="props.disabled"
+                           t-on-change="(ev) => this.onLibre('nombre', ev)"/>
+                </div>
+                <div class="col-12 col-sm-5">
+                    <input type="text" class="form-control form-control-sm" maxlength="120"
+                           aria-label="Localidad" placeholder="Localidad"
+                           t-att-value="state.localidad" t-att-disabled="props.disabled"
+                           t-on-change="(ev) => this.onLibre('localidad', ev)"/>
+                </div>
+                <div class="col-12">
+                    <button type="button" class="btn btn-link btn-sm p-0"
+                            t-att-disabled="props.disabled" t-on-click="onVolverALaLista">
+                        Buscar en la lista
+                    </button>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

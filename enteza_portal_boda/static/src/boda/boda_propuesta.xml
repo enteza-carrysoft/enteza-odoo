@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_boda.BodaPropuesta">
+        <div class="enteza_boda_propuesta">
+            <div t-if="props.propuesta.se_perderan.length" class="alert alert-warning" role="alert">
+                <strong>Si añades, se perderán estos cambios que hiciste:</strong>
+                <div t-foreach="props.propuesta.se_perderan" t-as="cambio" t-key="cambio.product_id">
+                    <t t-esc="cambio.nombre"/>: ahora <t t-esc="formatQty(cambio.actual)"/>,
+                    pasará a <t t-esc="formatQty(cambio.propuesta)"/>
+                </div>
+            </div>
+
+            <ul t-if="props.propuesta.filas.length" class="list-group mb-3">
+                <li t-foreach="props.propuesta.filas" t-as="fila" t-key="fila.product_id"
+                    class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                    <div class="enteza_boda_articulo">
+                        <t t-esc="fila.nombre"/>
+                        <div t-if="fila.envase > 1" class="small text-muted">
+                            En cajas de <t t-esc="formatQty(fila.envase)"/>
+                        </div>
+                        <div t-if="fila.conservada !== false" class="small text-warning-emphasis">
+                            Se queda la cantidad que pusiste. El asistente proponía
+                            <t t-esc="formatQty(fila.cantidad)"/>.
+                        </div>
+                    </div>
+                    <strong class="flex-shrink-0"
+                            t-esc="formatQty(fila.conservada !== false ? fila.conservada : fila.cantidad)"/>
+                </li>
+            </ul>
+            <p t-else="" class="text-muted">No hay material que proponer con estas respuestas.</p>
+
+            <div t-if="props.propuesta.omitidos.length" class="alert alert-info">
+                <strong>No se pueden pedir desde el portal (tu comercial lo verá):</strong>
+                <div t-foreach="props.propuesta.omitidos" t-as="nombre" t-key="nombre_index"
+                     t-esc="nombre"/>
+            </div>
+            <div t-if="props.propuesta.notas.length" class="small text-muted mb-3">
+                <div t-foreach="props.propuesta.notas" t-as="nota" t-key="nota_index" t-esc="nota"/>
+            </div>
+        </div>
+    </t>
+</templates>

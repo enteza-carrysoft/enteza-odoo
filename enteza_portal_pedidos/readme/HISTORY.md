@@ -1,3 +1,15 @@
+## 19.0.5.0.0 (2026-12-26)
+
+Datos del evento en la solicitud (spec 015).
+
+- Tipo de evento, comensales, hora del evento (14:00 por defecto), lugar y, opcionales, hora de
+  entrega y de recogida. Se guardan en el pedido.
+- No se puede enviar sin tipo, comensales, fecha y lugar. El borrador incompleto sí se guarda.
+- Buscador de lugares del catálogo, sin datos de contacto. Si no está, el cliente escribe nombre y
+  localidad y el pedido avisa al comercial de que falta darlo de alta.
+- «Repetir» copia tipo, comensales y lugar.
+- Punto de extensión en la rejilla (`enteza_portal_solicitud`), que usa `enteza_portal_boda`.
+
 ## 19.0.4.0.0 (2026-12-25)
 
 Pantalla principal con pestañas, filtros y petición de cambios (spec 013).

@@ -1,3 +1,8 @@
+## 19.0.1.24.0 (2026-12-26)
+
+- Spec 015: la dirección del mapa de un lugar se calcula en un método aparte
+  (`_enteza_url_mapa`), que usan el botón «Ver mapa» y el portal. Sin cambio de comportamiento.
+
 ## 19.0.1.23.0 (2026-12-25)
 
 - Spec 014: catálogo de lugares de evento, tipos de evento, datos del evento en el pedido de

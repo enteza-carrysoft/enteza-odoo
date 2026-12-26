@@ -157,7 +157,19 @@
                 <div class="col-md-6">
                     <h5>Datos del evento</h5>
                     <ul class="list-unstyled">
+                        <li t-if="evento_datos['tipo_nombre']">
+                            Tipo: <t t-esc="evento_datos['tipo_nombre']"/>
+                        </li>
+                        <li t-if="evento_datos['comensales']">
+                            Comensales: <t t-esc="evento_datos['comensales']"/>
+                        </li>
                         <li>Evento: <strong t-esc="fechas['evento']"/></li>
+                        <li t-if="evento_datos['hora_evento']">
+                            Hora del evento: <t t-esc="evento_datos['hora_evento']"/>
+                        </li>
+                        <li t-if="evento_datos['lugar_texto']">
+                            Lugar: <t t-esc="evento_datos['lugar_texto']"/>
+                        </li>
                         <li>Entrega: <t t-esc="fechas['entrega']"/></li>
                         <li>Retirada: <t t-esc="fechas['retirada']"/></li>
                         <li t-if="mostrar_importes">

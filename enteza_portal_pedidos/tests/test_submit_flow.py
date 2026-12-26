@@ -23,19 +23,22 @@ class TestSubmitFlow(PortalPedidosMixin, TransactionCase):
 
     def test_sin_fechas_o_sin_lineas_no_se_envia(self):
         pedido = self.solicitud()
-        with self.assertRaises(UserError):
-            pedido.action_enteza_portal_submit(lines=self.cesto({self.silla: 10}))
-        with self.assertRaises(UserError):
-            pedido.action_enteza_portal_submit(header={'event_date': dia(60)}, lines=[])
+        with self.assertRaisesRegex(UserError, 'fecha del evento'):
+            pedido.action_enteza_portal_submit(
+                lines=self.cesto({self.silla: 10}), evento=self.evento_completo())
+        with self.assertRaisesRegex(UserError, 'vacía'):
+            pedido.action_enteza_portal_submit(
+                header={'event_date': dia(60)}, lines=[], evento=self.evento_completo())
         self.assertEqual(pedido.enteza_portal_state, 'composing')
         self.assertFalse(pedido.enteza_portal_ref)
 
     def test_fechas_pasadas_no_se_envian(self):
         pedido = self.solicitud()
         for evento in (dia(-1), dia(0)):  # con el evento hoy, la entrega era ayer
-            with self.subTest(evento=evento), self.assertRaises(UserError):
+            with self.subTest(evento=evento), self.assertRaisesRegex(UserError, 'ya ha pasado'):
                 pedido.action_enteza_portal_submit(
-                    header={'event_date': evento}, lines=self.cesto({self.silla: 1}))
+                    header={'event_date': evento}, lines=self.cesto({self.silla: 1}),
+                    evento=self.evento_completo())
         self.assertEqual(pedido.enteza_portal_state, 'composing')
 
     def test_envio(self):

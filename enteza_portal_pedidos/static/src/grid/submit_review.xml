@@ -3,7 +3,12 @@
         <div class="enteza_review">
             <h4>Repasa tu solicitud antes de enviarla</h4>
             <ul class="list-unstyled">
-                <li>Evento: <strong t-esc="fechaCorta(props.order.event_date)"/></li>
+                <li>Tipo: <strong t-esc="props.order.tipo_nombre"/></li>
+                <li>Comensales: <strong t-esc="props.order.comensales"/></li>
+                <li>Evento: <strong t-esc="fechaCorta(props.order.event_date)"/>
+                    <t t-if="props.order.hora_evento"> a las <t t-esc="props.order.hora_evento"/></t>
+                </li>
+                <li>Lugar: <strong t-esc="props.order.lugar_texto"/></li>
                 <li>Entrega: <strong t-esc="fechaCorta(props.order.pickup_date)"/></li>
                 <li>Retirada: <strong t-esc="fechaCorta(props.order.return_date)"/></li>
                 <li t-if="props.total">Importe (sin IVA): <strong t-esc="props.total"/></li>

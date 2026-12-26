@@ -145,6 +145,7 @@ class PortalPedidos(CustomerPortal):
             'page_name': 'solicitud_resumen',
             'order': order,
             'fechas': order._enteza_portal_textos_fechas(),
+            'evento_datos': order._enteza_portal_payload_evento(),
             'propuesta': propuesta,
             'puede_firmar': propuesta and order._has_to_be_signed(),
             'diff_fechas': order._enteza_portal_diff_fechas() if propuesta else [],

@@ -1,31 +1,36 @@
 /** @odoo-module **/
 
 import {
-    Component, onWillStart, onWillUnmount, useExternalListener, useRef, useState,
+    onWillStart, onWillUnmount, useExternalListener, useRef, useState,
 } from "@odoo/owl";
 import { registry } from "@web/core/registry";
-import { RequestService } from "../services/request_service";
-import { buildTextIndex, searchWords } from "../services/catalog_index";
-import { coincide, filtrosVacios } from "../services/catalog_filter";
+import { RequestService, combinarEvento } from "../services/request_service";
+import { buildTextIndex } from "../services/catalog_index";
+import { filtrosVacios } from "../services/catalog_filter";
 import { cestoDesdeLineas, cestoTrasGuardar, mismoCesto } from "../services/cesto";
 import { BorradorLocal } from "../services/borrador_local";
 import { Semaforo } from "../services/semaforo";
 import { formatQty } from "../services/parse_qty";
 import { FilterBar } from "../filters/filter_bar";
 import { AvailabilityDot } from "./availability_dot";
+import { EventData } from "./event_data";
 import { EventDates } from "./event_dates";
+import { FILAS } from "./grid_filtros";
+import { GridPanel } from "./grid_panel";
 import { QtyCell } from "./qty_cell";
 import { SubmitReview } from "./submit_review";
 import { useAltoBanda } from "./use_alto_banda";
 
-// Filas que se pintan de una vez (PRP v2 §7.2): el catálogo pasa de mil artículos.
-const FILAS = 60;
 const AUTOSAVE_DEBOUNCE_MS = 2500;
+// Punto de extensión (spec 015): otros módulos registran `{Acceso, Panel}`.
+const EXTENSIONES = "enteza_portal_solicitud";
 
 /** Rejilla de solicitud (PRP §9; spec 011). Componente público del portal. */
-export class RequestGrid extends Component {
+export class RequestGrid extends GridPanel {
     static template = "enteza_portal_pedidos.RequestGrid";
-    static components = { FilterBar, QtyCell, AvailabilityDot, EventDates, SubmitReview };
+    static components = {
+        FilterBar, QtyCell, AvailabilityDot, EventData, EventDates, SubmitReview,
+    };
     static props = {};
 
     setup() {
@@ -34,22 +39,36 @@ export class RequestGrid extends Component {
         this.semaforo = new Semaforo(this.service);
         this.borradorLocal = new BorradorLocal(this.orderId);
         this.formatQty = formatQty;
+        this.extensiones = registry.category(EXTENSIONES).getAll();
 
         // Fuera del estado reactivo a propósito: la plantilla no depende de que cambien.
         this.textIndex = new Map();
         this.productsById = new Map();
         this._version = 0; // sube con cada cambio del cesto
         this._headerSinGuardar = null; // fechas que el servidor aún no ha aceptado
+        this._eventoSinGuardar = null; // datos del evento que aún no han llegado
         this._notaGuardada = "";
         this._autosaveTimer = null;
 
         this.rootRef = useRef("root");
         useAltoBanda(this.rootRef, useRef("stickyTop"));
+        this.state = useState(this._estadoInicial());
 
-        this.state = useState({
+        onWillStart(() => this._cargar());
+        onWillUnmount(() => clearTimeout(this._autosaveTimer));
+        useExternalListener(window, "beforeunload", (ev) => {
+            if (["pendiente", "guardando", "error"].includes(this.state.estadoGuardado)) {
+                ev.preventDefault();
+            }
+        });
+    }
+
+    _estadoInicial() {
+        return {
             cargando: true,
             error: null,
             order: {},
+            eventTypes: [],
             categories: [],
             facets: [],
             products: [],
@@ -67,17 +86,10 @@ export class RequestGrid extends Component {
             estadoGuardado: null, // null|'pendiente'|'guardando'|'guardado'|'error'
             ocupado: false, // guardando antes del repaso o enviando
             repasando: false,
+            panel: null, // extensión abierta en lugar de la lista
             mensaje: null, // {tipo: 'success'|'danger', texto}
             borrador: null, // cesto de una sesión anterior, distinto del servidor
-        });
-
-        onWillStart(() => this._cargar());
-        onWillUnmount(() => clearTimeout(this._autosaveTimer));
-        useExternalListener(window, "beforeunload", (ev) => {
-            if (["pendiente", "guardando", "error"].includes(this.state.estadoGuardado)) {
-                ev.preventDefault();
-            }
-        });
+        };
     }
 
     _leerOrderId() {
@@ -94,6 +106,7 @@ export class RequestGrid extends Component {
         }
         Object.assign(this.state, {
             order: resultado.order,
+            eventTypes: resultado.event_types,
             categories: resultado.categories,
             facets: resultado.facets,
             products: resultado.products,
@@ -128,101 +141,6 @@ export class RequestGrid extends Component {
         this.borradorLocal.borrar();
     }
 
-    // --- Filtros
-
-    get _contexto() {
-        return {
-            filters: this.state.filters,
-            words: searchWords(this.state.filters.text),
-            textIndex: this.textIndex,
-            lines: this.state.lines,
-            availability: this.state.availability,
-        };
-    }
-
-    _filtrar({ conservarVentana = false } = {}) {
-        const contexto = this._contexto;
-        this.state.visibleProductIds = this.state.products
-            .filter((producto) => coincide(producto, contexto))
-            .map((producto) => producto.id);
-        if (!conservarVentana) {
-            this.state.renderWindow = FILAS;
-        }
-        this._pedirColores();
-    }
-
-    cambiarFiltro(clave, valor) {
-        this._cambiarFiltros({ [clave]: valor });
-    }
-
-    _cambiarFiltros(cambios) {
-        this.state.filters = { ...this.state.filters, ...cambios };
-        this._filtrar();
-    }
-
-    onFacetChange(facetId, ids) {
-        this._cambiarFiltros({
-            facetTagIds: { ...this.state.filters.facetTagIds, [facetId]: ids },
-        });
-    }
-
-    onClearAllFilters() {
-        this._cambiarFiltros({ categoryIds: [], facetTagIds: {} });
-    }
-
-    onVerTodoElCatalogo() {
-        this._cambiarFiltros(filtrosVacios());
-    }
-
-    /** «Verlas» (AC19): todo lo que tiene cantidad, sin ningún otro filtro. */
-    onVerConCantidad() {
-        this._cambiarFiltros({ ...filtrosVacios(), onlyWithQty: true });
-    }
-
-    onMostrarMas() {
-        this.state.renderWindow += FILAS;
-        this._pedirColores();
-    }
-
-    categoryOptionCount(categoryId) {
-        const contexto = this._contexto;
-        return this.state.products.filter((p) => p.category_id === categoryId
-            && coincide(p, contexto, { categoria: true })).length;
-    }
-
-    facetOptionCount(facetId, tagId) {
-        const contexto = this._contexto;
-        return this.state.products.filter((p) => p.tag_ids.includes(tagId)
-            && coincide(p, contexto, { facetId })).length;
-    }
-
-    get renderedProductIds() {
-        return this.state.visibleProductIds.slice(0, this.state.renderWindow);
-    }
-
-    get filasRestantes() {
-        return Math.max(this.state.visibleProductIds.length - this.state.renderWindow, 0);
-    }
-
-    get siguientesFilas() {
-        return Math.min(FILAS, this.filasRestantes);
-    }
-
-    get hayFiltros() {
-        const f = this.state.filters;
-        return Boolean(f.text || f.categoryIds.length || f.onlyHabitual || f.onlyWithQty
-            || f.hideUnavailable || Object.values(f.facetTagIds).some((ids) => ids.length));
-    }
-
-    get idsConCantidad() {
-        return Object.keys(this.state.lines).map(Number).filter((id) => this.productsById.has(id));
-    }
-
-    get ocultasConCantidad() {
-        const visibles = new Set(this.state.visibleProductIds);
-        return this.idsConCantidad.filter((id) => !visibles.has(id)).length;
-    }
-
     // --- Semáforo (AC18)
 
     /** Pide el color de lo que se ve o está pedido, si no lo tiene ya para esa cantidad. */
@@ -243,7 +161,7 @@ export class RequestGrid extends Component {
         }
     }
 
-    // --- Cabecera y comentario
+    // --- Cabecera, evento y comentario
 
     /** @returns {Promise<boolean>} si el servidor ha aceptado las fechas */
     async guardarFechas(header) {
@@ -265,12 +183,45 @@ export class RequestGrid extends Component {
         return true;
     }
 
+    /** @returns {Promise<boolean>} si el servidor ha aceptado los datos del evento */
+    async guardarEvento(cambios) {
+        const evento = combinarEvento(this._eventoSinGuardar, cambios);
+        this._eventoSinGuardar = evento;
+        this.state.mensaje = null;
+        const resultado = await this.service.guardar({ evento });
+        if (resultado.relevado) {
+            return false;
+        }
+        this._cerrarEvento(evento, resultado);
+        if (!resultado.ok) {
+            this._avisarError(resultado);
+            return false;
+        }
+        this._aplicarOrder(resultado.order);
+        this._anotarGuardadas(resultado);
+        return true;
+    }
+
+    /** Lo que no llegó por la red se reintenta; lo que el servidor rechaza, no. */
+    _cerrarEvento(evento, resultado) {
+        if (this._eventoSinGuardar === evento && resultado.error_code !== "red") {
+            this._eventoSinGuardar = null;
+        }
+    }
+
+    buscarLugares(texto) {
+        return this.service.llamar("lugares", { texto });
+    }
+
     _aplicarFechas(resultado) {
-        const antes = this.state.order;
-        this.state.order = resultado.order;
+        this._aplicarOrder(resultado.order);
         this.state.avisosFechas = resultado.date_warnings;
-        if (antes.pickup_date !== resultado.order.pickup_date
-                || antes.return_date !== resultado.order.return_date) {
+    }
+
+    _aplicarOrder(order) {
+        const antes = this.state.order;
+        this.state.order = order;
+        if (antes.pickup_date !== order.pickup_date || antes.return_date !== order.return_date) {
             this.semaforo.reiniciar();
             this.state.availability = {};
             this._pedirColores();
@@ -314,6 +265,9 @@ export class RequestGrid extends Component {
     _cambiarCesto(lines) {
         this.state.lines = lines;
         this._version++;
+        if (this.state.mensaje?.tipo !== "danger") {
+            this.state.mensaje = null;
+        }
         this.borradorLocal.escribir(lines);
         this.state.estadoGuardado = "pendiente";
         clearTimeout(this._autosaveTimer);
@@ -333,7 +287,7 @@ export class RequestGrid extends Component {
         this.state.totals = resultado.totals;
     }
 
-    /** Guarda el cesto y, si se le pasan, fechas y comentario. Devuelve si ha ido bien. */
+    /** Guarda el cesto y lo que se le pase (fechas, evento, comentario). Dice si ha ido bien. */
     async _guardarCesto(extra = {}) {
         clearTimeout(this._autosaveTimer);
         const version = this._version;
@@ -341,6 +295,9 @@ export class RequestGrid extends Component {
         const resultado = await this.service.guardar({ lines: this._lineasParaEnviar(), ...extra });
         if (resultado.relevado) {
             return false;
+        }
+        if (extra.evento) {
+            this._cerrarEvento(extra.evento, resultado);
         }
         if (!resultado.ok) {
             this.state.estadoGuardado = "error";
@@ -355,6 +312,8 @@ export class RequestGrid extends Component {
         if (extra.header) {
             this._headerSinGuardar = null;
             this._aplicarFechas(resultado);
+        } else {
+            this._aplicarOrder(resultado.order);
         }
         if (extra.customerNote !== undefined) {
             this._notaGuardada = extra.customerNote;
@@ -370,6 +329,9 @@ export class RequestGrid extends Component {
         const extra = { customerNote: this.state.nota };
         if (this._headerSinGuardar) {
             extra.header = this._headerSinGuardar;
+        }
+        if (this._eventoSinGuardar) {
+            extra.evento = this._eventoSinGuardar;
         }
         return this._guardarCesto(extra);
     }
@@ -407,8 +369,13 @@ export class RequestGrid extends Component {
         if (!guardado) {
             return;
         }
-        if (!this.state.order.event_date) {
-            this._avisarError({ error: "Indica qué día es el evento antes de enviar." });
+        // Qué falta lo dice el servidor (spec 015, AC2).
+        const faltan = this.state.order.faltan;
+        if (faltan.length) {
+            this._avisarError({
+                error: `Faltan datos del evento: ${faltan.join(", ")}. `
+                    + "Complétalos antes de enviar.",
+            });
         } else if (!this.idsConCantidad.length) {
             this._avisarError({ error: "Indica alguna cantidad antes de enviar." });
         } else {
@@ -437,6 +404,7 @@ export class RequestGrid extends Component {
         this.state.mensaje = null;
         const resultado = await this.service.enviar({
             header: this._headerSinGuardar,
+            evento: this._eventoSinGuardar,
             lines: this._lineasParaEnviar(),
             customerNote: this.state.nota,
         });

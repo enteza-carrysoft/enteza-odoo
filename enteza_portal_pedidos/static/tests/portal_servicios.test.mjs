@@ -86,6 +86,20 @@ test("AC9: enviar espera al guardado y arrastra lo pendiente", async () => {
     assert.ok((await pendiente).relevado);
 });
 
+test("spec 015: el evento se combina campo a campo y lugar libre y de lista se excluyen", async () => {
+    const { llamadas, service } = servidor();
+    service.guardar({ lines: ["a"] });
+    service.guardar({ evento: { comensales: 150, lugar_id: 3 } });
+    service.guardar({ evento: { tipo_id: 1 } });
+    service.guardar({ evento: { lugar_libre: { nombre: "Finca", localidad: "" } } });
+    llamadas[0].resolve({});
+    await respiro();
+    assert.deepEqual(llamadas[1].params.evento, {
+        comensales: 150, tipo_id: 1, lugar_libre: { nombre: "Finca", localidad: "" },
+    });
+    llamadas[1].resolve({});
+});
+
 test("un fallo de red no lanza y no bloquea el siguiente guardado", async (t) => {
     t.mock.method(console, "error", () => {});
     const { llamadas, service } = servidor();

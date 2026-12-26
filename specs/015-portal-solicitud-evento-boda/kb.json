@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "kind": "decision",
+      "text": "F3 (pantalla): lógica del panel extraída a enteza_portal_pedidos/static/src/grid/grid_panel.js; al cerrar o aplicar el panel se relee el cesto del servidor (si se perdió la respuesta de aplicar y no se puede releer, se pide recargar). El punto de extensión se revisó leyendo el código, sin navegador: falta verlo en la copia.",
+      "at": "2026-12-25T23:48:48.770Z"
+    },
+    {
+      "kind": "blocker",
+      "text": "Seguridad APPROVED con observación MEDIA: boda/aplicar acepta una propuesta calculada desde Odoo por el comercial (asistente_escribir.py:97), roza AC9. Se cierra antes de seguir verificando.",
+      "at": "2026-12-25T23:57:34.398Z",
+      "iteration": 1
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_pedidos.EventData">
+        <div class="enteza_evento row gy-2 align-items-start my-2">
+            <div class="col-12 col-sm-4 col-md-3">
+                <label class="form-label small mb-0" for="enteza_tipo_evento">Tipo de evento</label>
+                <select class="form-select form-select-sm" id="enteza_tipo_evento"
+                        t-att-disabled="props.disabled" t-on-change="onTipo">
+                    <option value="" t-att-selected="!props.order.tipo_id">Elige…</option>
+                    <option t-foreach="props.eventTypes" t-as="tipo" t-key="tipo.id"
+                            t-att-value="tipo.id" t-att-selected="tipo.id === props.order.tipo_id">
+                        <t t-esc="tipo.name"/>
+                    </option>
+                </select>
+            </div>
+            <div class="col-6 col-sm-4 col-md-2">
+                <label class="form-label small mb-0" for="enteza_comensales">Comensales</label>
+                <input type="number" min="1" max="100000" step="1" inputmode="numeric"
+                       class="form-control form-control-sm" id="enteza_comensales"
+                       t-att-value="props.order.comensales || ''"
+                       t-att-disabled="props.disabled" t-on-change="onComensales"/>
+                <div t-if="state.errorComensales" class="text-danger small" role="alert"
+                     t-esc="state.errorComensales"/>
+            </div>
+            <div class="col-6 col-sm-4 col-md-2">
+                <label class="form-label small mb-0" for="enteza_hora_evento">Hora del evento</label>
+                <input type="time" class="form-control form-control-sm" id="enteza_hora_evento"
+                       t-att-value="props.order.hora_evento || ''"
+                       t-att-disabled="props.disabled"
+                       t-on-change="(ev) => this.onHora('hora_evento', ev)"/>
+            </div>
+            <div class="col-12 col-md-5">
+                <VenuePicker order="props.order" disabled="props.disabled"
+                             onGuardar="props.onGuardar" buscar="props.buscar"/>
+            </div>
+
+            <div t-if="!state.horas" class="col-12">
+                <button type="button" class="btn btn-link btn-sm p-0" t-on-click="onVerHoras">
+                    Indicar hora de entrega o de recogida (opcional)
+                </button>
+            </div>
+            <t t-else="">
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0" for="enteza_hora_entrega">Hora de entrega</label>
+                    <input type="time" class="form-control form-control-sm" id="enteza_hora_entrega"
+                           t-att-value="props.order.hora_entrega || ''"
+                           t-att-disabled="props.disabled"
+                           t-on-change="(ev) => this.onHora('hora_entrega', ev)"/>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0" for="enteza_hora_recogida">Hora de recogida</label>
+                    <input type="time" class="form-control form-control-sm" id="enteza_hora_recogida"
+                           t-att-value="props.order.hora_recogida || ''"
+                           t-att-disabled="props.disabled"
+                           t-on-change="(ev) => this.onHora('hora_recogida', ev)"/>
+                </div>
+            </t>
+
+            <div t-if="props.order.avisos_evento and props.order.avisos_evento.length" class="col-12">
+                <div class="alert alert-warning mb-0" role="status">
+                    <div t-foreach="props.order.avisos_evento" t-as="aviso" t-key="aviso_index"
+                         t-esc="aviso"/>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

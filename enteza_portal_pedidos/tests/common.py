@@ -1,17 +1,32 @@
 """Datos comunes de las pruebas del portal. Fechas relativas a hoy: con fechas fijas, las pruebas
 de envío dejarían de valer en cuanto pasaran (enviar con fechas pasadas está prohibido)."""
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from odoo import fields, http
 from odoo.tests.common import new_test_user
 
 
 def dia(n):
-    """El día a `n` días de hoy, en ISO."""
-    return fields.Date.to_string(fields.Date.today() + timedelta(days=n))
+    """El día a `n` días de hoy, en ISO. Hoy es el de España, como en el portal."""
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    return fields.Date.to_string(hoy + timedelta(days=n))
+
+
+def crear_tipo_y_lugar(env):
+    """Tipo y lugar propios: en la copia de pruebas los de serie pueden haber cambiado."""
+    tipo = env['enteza.tipo.evento'].create({'name': 'Tipo portal (test)'})
+    lugar = env['enteza.lugar'].create({'name': 'Lugar portal (test)', 'localidad': 'Jerez'})
+    return tipo, lugar
 
 
 class PortalPedidosMixin:
+
+    def evento_completo(self, **cambios):
+        """Los datos del evento que hacen falta para enviar (spec 015, AC2)."""
+        return {
+            'tipo_id': self.tipo_evento.id, 'comensales': 150, 'lugar_id': self.lugar.id,
+            **cambios}
 
     @classmethod
     def preparar_portal(cls):
@@ -35,6 +50,7 @@ class PortalPedidosMixin:
         cls.cliente = cls.user_cliente.partner_id
         cls.silla = cls.crear_producto('Silla portal (test)')
         cls.mesa = cls.crear_producto('Mesa portal (test)')
+        cls.tipo_evento, cls.lugar = crear_tipo_y_lugar(cls.env)
 
     @classmethod
     def crear_usuario_portal(cls, login, empresa=None):
@@ -54,6 +70,7 @@ class PortalPedidosMixin:
 
     def enviada(self, cesto=None, partner=None, **kw):
         pedido = self.solicitud(partner)
+        kw.setdefault('evento', self.evento_completo())
         pedido.action_enteza_portal_submit(
             header={'event_date': dia(60)},
             lines=self.cesto(cesto or {self.silla: 10}), **kw)

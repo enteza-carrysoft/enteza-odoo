@@ -1,0 +1,2 @@
+FAILED 2026-12-25T23:57:34.390Z
+Seguridad APPROVED con observación MEDIA: boda/aplicar acepta una propuesta calculada desde Odoo por el comercial (asistente_escribir.py:97), roza AC9. Se cierra antes de seguir verificando.

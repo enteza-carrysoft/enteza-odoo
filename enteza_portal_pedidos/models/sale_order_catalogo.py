@@ -37,6 +37,7 @@ class SaleOrder(models.Model):
                 'position': moneda.position,
                 'decimals': moneda.decimal_places,
             },
+            **self._enteza_portal_payload_evento(),
         }
 
     def _enteza_portal_payload_lineas(self):
@@ -91,7 +92,8 @@ class SaleOrder(models.Model):
         etiquetas = {tag for fila in filas for tag in fila['tag_ids']}
         return {
             'order': self._enteza_portal_payload_cabecera(),
-            'categories': [{'id': c.id, 'name': c.name} for c in productos.categ_id],
+            'event_types': self._enteza_portal_tipos_evento(),
+            'categories':[{'id': c.id, 'name': c.name} for c in productos.categ_id],
             'facets': self._enteza_portal_payload_facetas(etiquetas),
             'products': filas,
             'lines': self._enteza_portal_payload_lineas(),

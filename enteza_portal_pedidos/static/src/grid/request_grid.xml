@@ -18,11 +18,24 @@
                               onVolver="() => this.onSeguirEditando()"/>
             </t>
 
+            <t t-elif="state.panel">
+                <t t-component="state.panel.Panel" order="state.order" service="service"
+                   onAplicado="(resultado) => this.aplicarPanel(resultado)"
+                   onCerrar="(opciones) => this.cerrarPanel(opciones)"/>
+            </t>
+
             <t t-else="">
                 <!-- Fechas, avisos y comentario se van con el scroll: en un móvil, fijos,
                      taparían la lista (AC20). -->
                 <EventDates order="state.order" disabled="state.ocupado"
                             onGuardar="(header) => this.guardarFechas(header)"/>
+                <EventData order="state.order" eventTypes="state.eventTypes" disabled="state.ocupado"
+                           onGuardar="(evento) => this.guardarEvento(evento)"
+                           buscar="(texto) => this.buscarLugares(texto)"/>
+                <t t-foreach="extensiones" t-as="extension" t-key="extension_index">
+                    <t t-component="extension.Acceso" order="state.order" disabled="state.ocupado"
+                       onAbrir="() => this.abrirPanel(extension)"/>
+                </t>
                 <div t-if="avisos.length" class="alert alert-warning" role="status">
                     <div t-foreach="avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
                 </div>
@@ -71,7 +84,8 @@
                             </button>
                         </div>
                     </div>
-                    <div t-if="state.mensaje" class="alert alert-danger enteza_mensaje py-2" role="alert"
+                    <div t-if="state.mensaje" role="alert"
+                         t-attf-class="alert alert-{{state.mensaje.tipo}} enteza_mensaje py-2"
                          t-esc="state.mensaje.texto"/>
                     <FilterBar filters="state.filters"
                                categories="state.categories"

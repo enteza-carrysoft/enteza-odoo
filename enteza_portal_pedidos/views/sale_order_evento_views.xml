@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Lugar escrito por el cliente que no está en el catálogo (spec 015, AC4). El aviso se va
+         al elegir un lugar del catálogo en el pedido. -->
+    <record id="sale_order_view_form_portal_evento" model="ir.ui.view">
+        <field name="name">sale.order.form.enteza.portal.evento</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="enteza_portal_pedidos.sale_order_view_form_portal"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']" position="before">
+                <field name="enteza_portal_lugar_pendiente" invisible="1"/>
+                <div class="alert alert-warning" role="alert"
+                     invisible="not enteza_portal_lugar_pendiente">
+                    <strong>Lugar por dar de alta: </strong>
+                    <field name="enteza_portal_lugar_nombre" readonly="1" nolabel="1"
+                           class="oe_inline"/>
+                    <span> · </span>
+                    <field name="enteza_portal_lugar_localidad" readonly="1" nolabel="1"
+                           class="oe_inline"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

@@ -1,6 +1,6 @@
 {
     'name': 'Enteza - Portal de pedidos de alquiler',
-    'version': '19.0.4.0.0',
+    'version': '19.0.5.0.0',
     'category': 'Sales/Rental',
     'summary': "Solicitudes de alquiler hechas por el cliente desde el portal",
     'description': """
@@ -46,6 +46,7 @@ Dise√±o: `specs/011-portal-pedidos-v3` y los `PRP-PORTAL-PEDIDOS-*.md` de la ra√
         'wizard/enteza_portal_devolver_views.xml',
         'wizard/enteza_portal_atender_views.xml',
         'views/sale_order_views.xml',
+        'views/sale_order_evento_views.xml',
         'views/sale_order_cambios_views.xml',
         'views/product_facet_views.xml',
         'views/product_template_views.xml',

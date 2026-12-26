@@ -73,19 +73,23 @@ class SaleOrder(models.Model):
             cesto[producto.id] = cesto.get(producto.id, 0.0) + self._enteza_portal_unidades(linea)
         destino._enteza_portal_reconciliar_lineas(
             [{'product_id': pid, 'qty': qty} for pid, qty in cesto.items()], avisos)
+        destino._enteza_portal_copiar_evento(self)
         return destino
 
     # ------------------------------------------------------------------
     # Enviar
     # ------------------------------------------------------------------
 
-    def action_enteza_portal_submit(self, header=None, lines=None, customer_note=None):
+    def action_enteza_portal_submit(self, header=None, lines=None, customer_note=None,
+                                    evento=None):
         """Guarda y envía en una transacción. Idempotente: si ya se envió, no hace nada."""
         self.ensure_one()
         if self.enteza_portal_state != 'composing':
             return self._enteza_portal_payload_cabecera()
 
-        self._enteza_portal_guardar(header=header, lines=lines, customer_note=customer_note)
+        self._enteza_portal_guardar(
+            header=header, lines=lines, customer_note=customer_note, evento=evento)
+        self._enteza_portal_exigir_evento()
         self._enteza_portal_exigir_fechas()
         if not self._enteza_portal_lineas_cesto():
             raise UserError(_(
@@ -115,6 +119,11 @@ class SaleOrder(models.Model):
             "Solicitud %(ref)s enviada desde el portal: %(n)s artículos, evento %(evento)s, "
             "entrega %(entrega)s y retirada %(retirada)s.",
             ref=self.enteza_portal_ref, n=self.enteza_portal_line_count, **fechas)
+        # Texto plano: el chatter y la nota de la actividad lo escapan (lleva texto del cliente).
+        resumen += ' ' + _(
+            "Tipo: %(tipo)s. Comensales: %(comensales)s. Lugar: %(lugar)s.",
+            tipo=self.enteza_tipo_evento_id.name, comensales=self.place_number,
+            lugar=self._enteza_portal_texto_lugar())
         self._enteza_portal_publicar(
             resumen, plantilla='mail_template_portal_solicitud_comercial',
             destinatario=self.user_id.partner_id, autor=self.partner_id)

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_boda.BodaMesas">
+        <div class="enteza_boda_mesas">
+            <div t-foreach="props.filas" t-as="fila" t-key="fila.clave" class="border rounded p-2 mb-2">
+                <label class="form-label small mb-0">Formato de mesa</label>
+                <select class="form-select" aria-label="Formato de mesa"
+                        t-att-disabled="props.disabled"
+                        t-on-change="(ev) => this.onFormato(fila, ev)">
+                    <option value="" t-att-selected="!fila.formato_id">Elige…</option>
+                    <option t-foreach="props.opciones" t-as="opcion" t-key="opcion.id"
+                            t-att-value="opcion.id" t-att-selected="opcion.id === fila.formato_id">
+                        <t t-esc="texto(opcion)"/>
+                    </option>
+                </select>
+                <div class="row g-2 mt-0">
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Comensales por mesa</label>
+                        <input type="number" min="0" max="1000" step="1" inputmode="numeric"
+                               class="form-control" aria-label="Comensales por mesa"
+                               t-att-value="fila.comensales" t-att-disabled="props.disabled"
+                               t-on-change="(ev) => this.onNumero(fila, 'comensales', ev)"/>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Plazas en este formato</label>
+                        <input type="number" min="0" max="100000" step="1" inputmode="numeric"
+                               class="form-control" aria-label="Plazas en este formato"
+                               t-att-value="fila.plazas" t-att-disabled="props.disabled"
+                               t-on-change="(ev) => this.onNumero(fila, 'plazas', ev)"/>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                    <label class="form-check mb-0">
+                        <input type="checkbox" class="form-check-input"
+                               t-att-checked="fila.presidencial" t-att-disabled="props.disabled"
+                               t-on-change="(ev) => this.onPresidencial(fila, ev)"/>
+                        <span class="form-check-label">Mesa presidencial</span>
+                    </label>
+                    <button t-if="props.filas.length > 1" type="button"
+                            class="btn btn-link text-danger p-0" t-att-disabled="props.disabled"
+                            t-on-click="() => this.onQuitar(fila_index)">
+                        Quitar
+                    </button>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary"
+                        t-att-disabled="props.disabled or props.filas.length >= maxFilas"
+                        t-on-click="onAnadir">
+                    Añadir otro formato
+                </button>
+                <span class="text-muted">
+                    Plazas repartidas: <t t-esc="repartidas"/> de <t t-esc="props.comensales"/>
+                </span>
+            </div>
+        </div>
+    </t>
+</templates>

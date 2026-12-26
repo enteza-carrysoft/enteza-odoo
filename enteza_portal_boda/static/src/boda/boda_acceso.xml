@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="enteza_portal_boda.BodaAcceso">
+        <div class="enteza_boda_acceso">
+            <div t-if="boda.desfasado" class="alert alert-info my-2" role="status">
+                El material se calculó para <strong t-esc="boda.calculado_para"/> comensales de una
+                boda y la solicitud ha cambiado. Las cantidades no se han tocado.
+                <t t-if="boda.disponible">Puedes volver a calcularlo.</t>
+                <t t-else="">
+                    Para volver a calcularlo, el tipo de evento tiene que ser Boda, con fecha y
+                    número de comensales.
+                </t>
+            </div>
+            <button t-if="boda.disponible" type="button" class="btn btn-outline-primary my-2"
+                    t-att-disabled="props.disabled" t-on-click="() => this.props.onAbrir()">
+                <i class="fa fa-magic me-1" aria-hidden="true"/>
+                <t t-if="boda.calculado_para">Volver a calcular el material</t>
+                <t t-else="">Ayúdame a calcular el material</t>
+            </button>
+        </div>
+    </t>
+</templates>

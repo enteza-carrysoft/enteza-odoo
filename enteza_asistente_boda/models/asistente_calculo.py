@@ -213,6 +213,13 @@ class AsistenteCalculo(models.Model):
         self.action_calcular()
 
     def action_calcular(self):
+        self._rehacer_propuesta()
+        self.action_recalcular_disponibilidad()
+        return self._accion_reabrir()
+
+    def _rehacer_propuesta(self):
+        """Rehace las líneas y las notas de la propuesta. No consulta existencias: el portal usa
+        solo esta parte (spec 015)."""
         self.ensure_one()
         self.linea_ids.unlink()
         filas, notas = self._propuesta()
@@ -241,8 +248,6 @@ class AsistenteCalculo(models.Model):
             })
         self.env['enteza.boda.asistente.linea'].create(vals_list)
         self.notas_calculo = '\n'.join(notas) or False
-        self.action_recalcular_disponibilidad()
-        return self._accion_reabrir()
 
     def action_recalcular_disponibilidad(self):
         """AC13-AC14: una sola consulta, con las fechas y el almacén de P1 y la cantidad total

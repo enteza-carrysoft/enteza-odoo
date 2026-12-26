@@ -165,17 +165,21 @@ class EntezaLugar(models.Model):
             raise UserError(self.env._(
                 "No se puede borrar un lugar usado en algún pedido. Archívalo."))
 
+    def _enteza_url_mapa(self):
+        """Dirección del mapa, o `False` si el lugar no tiene coordenadas."""
+        self.ensure_one()
+        if not (self.latitud or self.longitud):
+            return False
+        return 'https://www.google.com/maps/search/?api=1&query=%.7f,%.7f' % (
+            self.latitud, self.longitud)
+
     # ------------------------------------------------------------------- botones
     def action_ver_mapa(self):
         self.ensure_one()
-        if not (self.latitud or self.longitud):
+        url = self._enteza_url_mapa()
+        if not url:
             raise UserError(self.env._("Este lugar no tiene ubicación."))
-        return {
-            'type': 'ir.actions.act_url',
-            'url': 'https://www.google.com/maps/search/?api=1&query=%.7f,%.7f' % (
-                self.latitud, self.longitud),
-            'target': 'new',
-        }
+        return {'type': 'ir.actions.act_url', 'url': url, 'target': 'new'}
 
     def action_ver_pedidos(self):
         self.ensure_one()

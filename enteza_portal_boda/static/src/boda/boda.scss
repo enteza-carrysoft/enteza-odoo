@@ -1,0 +1,28 @@
+// Asistente de boda del portal (spec 015, AC8): una columna, legible a 390 px, con los botones
+// siempre a mano abajo.
+.enteza_request_grid {
+    .enteza_boda_panel {
+        width: 100%;
+        max-width: 40rem;
+        margin: 0 auto;
+    }
+
+    // Los nombres de artículo son largos: que partan en vez de ensanchar la pantalla.
+    .enteza_boda_articulo {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .enteza_boda_acciones {
+        position: sticky;
+        bottom: 0;
+        z-index: 20;
+        background: var(--bs-body-bg, #fff);
+        border-top: 1px solid var(--bs-border-color, #dee2e6);
+        padding: 0.5rem 0;
+    }
+
+    .enteza_boda_pregunta:empty {
+        display: none;
+    }
+}

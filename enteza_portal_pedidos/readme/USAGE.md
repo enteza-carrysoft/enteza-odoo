@@ -4,6 +4,10 @@
    anterior desde la pestaña «Pedidos» (con «Repetir», que reemplaza lo que hubiera en preparación).
 2. Indicar la fecha del evento. La entrega y la retirada se calculan solas (un día antes y un día después)
    y se pueden cambiar. Si después cambia la fecha del evento, vuelven a ser las automáticas.
+   Indicar también el tipo de evento, los comensales, la hora y el lugar (buscándolo por nombre o
+   localidad o, si no está, escribiendo ambos). Son obligatorios para enviar, no para guardar.
+   Si está instalado `enteza_portal_boda`, en las bodas se puede calcular el material con un
+   asistente (ver su documentación).
 3. Escribir las cantidades. Se guardan solas. El punto separa miles: «1.000» son mil. Si un artículo va en
    cajas y la cantidad no las llena, se avisa en ámbar, pero se acepta.
 4. Pulsar «Enviar solicitud», repasar y confirmar el envío.
@@ -28,6 +32,9 @@ avisa de que puede tener recargo o no ser posible. Mientras no se conteste se ve
 solicitado». Con el evento pasado o sin fecha no se ofrece.
 
 ## Comercial
+
+Si el pedido avisa «Lugar por dar de alta», dar de alta el lugar en el catálogo y elegirlo en el
+pedido: el aviso desaparece.
 
 1. Las solicitudes llegan a la bandeja «Solicitudes de clientes» del menú de Alquiler, ordenadas por fecha de
    entrega, con una actividad y un correo.

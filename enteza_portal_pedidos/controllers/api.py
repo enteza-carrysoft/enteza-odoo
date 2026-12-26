@@ -32,10 +32,17 @@ class PortalPedidosAPI(Controller):
 
     @route('/enteza_portal/solicitud/guardar', type='jsonrpc', auth='user')
     @enteza_json_endpoint
-    def guardar(self, order_id, header=None, lines=None, customer_note=None, **kw):
+    def guardar(self, order_id, header=None, lines=None, customer_note=None, evento=None, **kw):
         order = enteza_get_solicitud(order_id)
         return order._enteza_portal_guardar(
-            header=header, lines=lines, customer_note=customer_note)
+            header=header, lines=lines, customer_note=customer_note, evento=evento)
+
+    @route('/enteza_portal/solicitud/lugares', type='jsonrpc', auth='user')
+    @enteza_json_endpoint
+    def lugares(self, order_id, texto=None, **kw):
+        order = enteza_get_solicitud(order_id)
+        order._enteza_portal_check_composing()
+        return {'lugares': order._enteza_portal_buscar_lugares(texto)}
 
     @route('/enteza_portal/solicitud/disponibilidad', type='jsonrpc', auth='user')
     @enteza_json_endpoint
@@ -45,10 +52,10 @@ class PortalPedidosAPI(Controller):
 
     @route('/enteza_portal/solicitud/enviar', type='jsonrpc', auth='user')
     @enteza_json_endpoint
-    def enviar(self, order_id, header=None, lines=None, customer_note=None, **kw):
+    def enviar(self, order_id, header=None, lines=None, customer_note=None, evento=None, **kw):
         order = enteza_get_solicitud(order_id)
         payload = order.action_enteza_portal_submit(
-            header=header, lines=lines, customer_note=customer_note)
+            header=header, lines=lines, customer_note=customer_note, evento=evento)
         return {
             'ref': payload.get('ref'),
             'redirect': '/my/solicitud/%d/resumen' % order.id,

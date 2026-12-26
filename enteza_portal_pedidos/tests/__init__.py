@@ -12,3 +12,5 @@ from . import test_portada
 from . import test_cambios
 from . import test_portada_http
 from . import test_portada_paginas
+from . import test_evento
+from . import test_evento_http

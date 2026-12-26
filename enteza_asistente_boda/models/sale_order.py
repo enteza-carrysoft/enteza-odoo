@@ -9,9 +9,11 @@ COBRO = [('plaza', 'Precio por plaza'), ('material', 'Material incluido en la pl
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
+    # Solo usuarios internos: el portal lee su pedido y no debe ver nada del asistente (spec 015).
     enteza_boda_asistente_ids = fields.One2many('enteza.boda.asistente', 'order_id',
-                                                'Asistentes de boda')
-    enteza_boda_visible = fields.Boolean(compute='_compute_enteza_boda_visible')
+                                                'Asistentes de boda', groups='base.group_user')
+    enteza_boda_visible = fields.Boolean(compute='_compute_enteza_boda_visible',
+                                         groups='base.group_user')
 
     @api.depends('is_rental_order', 'state', 'rental_order_id', 'company_id')
     def _compute_enteza_boda_visible(self):

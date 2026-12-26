@@ -16,13 +16,35 @@ const LOTE_DISPONIBILIDAD = 50;
 const ERROR_RED = "No se ha podido conectar con el servidor. Comprueba tu conexión e "
     + "inténtalo de nuevo.";
 
+/**
+ * Los datos del evento se combinan campo a campo (spec 015): tipo, comensales, horas y lugar se
+ * guardan sueltos. Lugar del catálogo y lugar libre se excluyen: manda el último.
+ */
+export function combinarEvento(anterior, nuevo) {
+    if (!anterior || !nuevo) {
+        return nuevo ?? anterior ?? null;
+    }
+    const evento = { ...anterior, ...nuevo };
+    if (nuevo.lugar_id) {
+        delete evento.lugar_libre;
+    } else if (nuevo.lugar_libre?.nombre || nuevo.lugar_libre?.localidad) {
+        delete evento.lugar_id;
+    }
+    return evento;
+}
+
 /** El último cambio de fechas manda entero: mezclar un ajuste viejo con un evento nuevo, no. */
 export function combinar(anterior, nuevo) {
-    return {
+    const payload = {
         header: nuevo.header ?? anterior?.header ?? null,
         lines: nuevo.lines ?? anterior?.lines ?? null,
         customer_note: nuevo.customer_note ?? anterior?.customer_note ?? null,
     };
+    const evento = combinarEvento(anterior?.evento, nuevo.evento);
+    if (evento) {
+        payload.evento = evento;
+    }
+    return payload;
 }
 
 export class RequestService {
@@ -49,6 +71,11 @@ export class RequestService {
         }
     }
 
+    /** Consulta suelta, fuera de la cola de escrituras (buscador de lugares, módulos puente). */
+    llamar(ruta, params) {
+        return this._rpcSeguro(ruta, params);
+    }
+
     catalogo() {
         return this._rpcSeguro("catalogo");
     }
@@ -57,8 +84,8 @@ export class RequestService {
         return this._rpcSeguro("cancelar");
     }
 
-    guardar({ header, lines, customerNote } = {}) {
-        const payload = combinar(null, { header, lines, customer_note: customerNote });
+    guardar({ header, evento, lines, customerNote } = {}) {
+        const payload = combinar(null, { header, evento, lines, customer_note: customerNote });
         if (!this._enVuelo) {
             return this._escribir("guardar", payload);
         }
@@ -79,8 +106,8 @@ export class RequestService {
     }
 
     /** Espera a la escritura en curso y se lleva lo que estuviera pendiente. */
-    async enviar({ header, lines, customerNote } = {}) {
-        let payload = combinar(null, { header, lines, customer_note: customerNote });
+    async enviar({ header, evento, lines, customerNote } = {}) {
+        let payload = combinar(null, { header, evento, lines, customer_note: customerNote });
         const pendiente = this._siguiente;
         let relevar = () => {};
         if (pendiente) {
